@@ -47,7 +47,7 @@ python3 -m switchproof run --policy my-study/policy.json --data my-study/paired.
 python3 -m switchproof verify release-042 --policy my-study/policy.json --data my-study/paired.csv.gz
 ```
 
-`--ci` on `run` or `example` maps CANARY to exit 0, HOLD to 2, and MORE_EVIDENCE to 3. Input, file, or command usage errors exit 1. Normal runs write the verdict and exit 0 on successful computation. Output must be a new directory. If “more evidence” is an acceptable *tool* outcome in your CI, omit `--ci`.
+`--ci` on `run` or `example` maps CANARY to exit 0, HOLD to 2, and MORE_EVIDENCE to 3. Input, file, or command usage errors exit 1. Redirected CLI output is UTF-8 across operating systems. Normal runs write the verdict and exit 0 on successful computation. Output must be a new directory. If “more evidence” is an acceptable *tool* outcome in your CI, omit `--ci`.
 
 ### Freeze the call before anyone opens the holdout
 

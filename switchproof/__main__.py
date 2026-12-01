@@ -131,5 +131,13 @@ def main(argv=None):
         return 130
 
 
+def entrypoint():
+    # Pipe/file output is a stable UTF-8 interface, including on legacy Windows locales.
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty() and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(entrypoint())

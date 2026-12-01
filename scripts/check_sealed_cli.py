@@ -11,7 +11,9 @@ def check(artifact):
     exe = [sys.executable, "-I", str(artifact.resolve())]
 
     def run(*args, code=0):
-        r = subprocess.run(exe + list(map(str, args)), text=True, capture_output=True)
+        r = subprocess.run(
+            exe + list(map(str, args)), text=True, encoding="utf-8", capture_output=True
+        )
         if r.returncode != code:
             raise RuntimeError(
                 f"unexpected exit {r.returncode}, wanted {code}: {r.stderr}"
@@ -24,6 +26,13 @@ def check(artifact):
         lock = t / "release.lock"
         out = t / "confirmed"
         run("init", inputs, "--split")
+        import json
+
+        pol = inputs / "policy.json"
+        obj = json.loads(pol.read_text(encoding="utf-8"))
+        obj["study"] = "跨语言切换"
+        pol.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+
         h = run(
             "lock",
             "--policy",

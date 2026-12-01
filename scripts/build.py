@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def build(target):
     items = {
-        "__main__.py": b"from switchproof.__main__ import main\nraise SystemExit(main())\n"
+        "__main__.py": b"from switchproof.__main__ import entrypoint\nraise SystemExit(entrypoint())\n"
     }
     for name in (
         "__init__.py",
