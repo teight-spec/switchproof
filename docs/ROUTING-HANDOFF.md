@@ -107,3 +107,39 @@ trial would compare the same two standard change tickets against their existing
 SQL or evaluation handoff: correctness, proof recognition, independent owner
 can find the same next action, time including export preparation. If not
 better, keep the much narrower release-check utility and stop expanding.
+
+## Comparison result and limits
+
+With the SHA-pinned published v3.1.0 zipapp and the same exact shareable ZIP,
+we checked the Chinese report in real Chrome at 320px and independently ran
+`routing check-brief`. Both were usable for their respective purpose; the
+report didn't check the package and the command didn't describe the blocked
+shift. The new panel does both in **one workflow with the same attachment**, no
+unzip or additional shell command after Studio opens. It still needs a copy
+of the existing independent digest. It does not make the export, audit or
+hosting prerequisites disappear.
+
+Keyboard-only location, three distinct verification states (wrong lock does
+not show any previous finding), Chinese reflow, on-device origin, transient
+receiver state, and correct producer clipboard payload were tested. The
+new reader gives the same constrained result (68 vs 60 minutes, +8) and
+instead explicitly refuses a real pilot from a passing rehearsal. The
+incomplete packet tells a recipient to ask the producer for independent
+adjudication, not to find a nonexistent worksheet in the shareable ZIP.
+There is no sign-off function. Producer and cold recipient remain different
+roles even if one person operates the rehearsal.
+
+Reproduce the comparison from the candidate checkout, with Node 22+ and an
+installed Chrome. No user browser profile is reused:
+
+```sh
+COMPARE_SWITCHPROOF_V31=/path/to/published/switchproof.pyz \
+  node scripts/studio_smoke.mjs /path/to/temp/screens
+```
+
+The matched CLI and browser replay confirms behavior, not labour savings.
+Someone receiving a trusted plain internal ticket that already names the
+blocker and tracks its source may not need either local screen. Actual
+falsification would still require agreed anonymized handoffs from separate
+teams and recurring use. Do not expand to customer integrations or replace
+native Ops tooling without such evidence.

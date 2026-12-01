@@ -30,6 +30,8 @@ def build(target):
         "routing.py",
         "routing_io.py",
         "routing_intake.py",
+        "routing_handoff.py",
+        "routing_handoff_ui.py",
         "routing_view.py",
         "routing_cli.py",
         "routing_studio.py",

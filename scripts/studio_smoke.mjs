@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const temp=await fs.mkdtemp(path.join(os.tmpdir(),'switchproof-browser-'));
@@ -11,7 +12,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const python=process.env.PYTHON||'python3';
 const chrome=process.env.CHROME||({darwin:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',linux:'google-chrome'}[process.platform]);
 if(!chrome)throw Error('Set CHROME to the installed browser executable.');
-let browser,web,socket;
+let browser,web,socket,oldWeb;
 async function waitFor(f, timeout=18000){const end=Date.now()+timeout;let last;while(Date.now()<end){try{const v=await f();if(v)return v}catch(e){last=e}await pause(90)}throw Error('Timed out: '+(last||f.toString()).toString().slice(0,200))}
 try{
  web=spawn(python,['-u','-c','from switchproof.studio import create_server;s=create_server();print("http://"+s.host+s.prefix,flush=True);s.serve_forever()'],{cwd:repo,stdio:['ignore','pipe','pipe']});
@@ -179,8 +180,66 @@ try{
  await key('Enter');await waitFor(()=>js("document.querySelector('h1').innerText==='Ready for a pilot review.'"));
  await viewport(1152,900);await shot('routing-ready.png');
  console.log('Routing, two intake source faults, changed-preview denial, stale lock and resume: '+interactions+' file selections/activations; '+Math.round(performance.now()-startV3)+' ms browser automation. Not a human completion time.');
+ // Read the same package from a new recipient tab, without the producer's files.
+ const cold=path.join(temp,'cold-review');
+ execFileSync(python,['-m','switchproof','routing','example','--scenario','constrained','--out',cold],{cwd:repo});
+ const bundle=path.join(cold,'shareable-brief.zip');
+ const exact=createHash('sha256').update(await fs.readFile(bundle)).digest('hex');
+ const freeze=JSON.parse(await fs.readFile(path.join(cold,'decision.json'),'utf8')).lock_sha256;
+ const published=process.env.COMPARE_SWITCHPROOF_V31;
+ if(published){
+  assert.equal(createHash('sha256').update(await fs.readFile(published)).digest('hex'),'73538747bcac4b3d5d775ede39033d3ff6e35b5e8a3810f2639cf600373c8ff5');
+  const older=path.join(temp,'shipped-review');
+  execFileSync(python,['-I',published,'routing','example','--scenario','constrained','--out',older],{cwd:temp});
+  assert.deepEqual(await fs.readFile(path.join(older,'shareable-brief.zip')),await fs.readFile(bundle),'the same ZIP is used before and after');
+  oldWeb=spawn(python,['-I',published,'studio'],{cwd:temp,env:{...process.env,BROWSER:'true'},stdio:['ignore','pipe','pipe']});
+  let oldAddr='';oldWeb.stdout.on('data',b=>oldAddr+=b);
+  await waitFor(()=>oldAddr.includes('Local Studio (Ctrl+C to stop): '));
+  await rpc('Page.navigate',{url:oldAddr.match(/http:\/\/127\.0\.0\.1:[^\s]+/)[0]});
+  await waitFor(()=>js("!!document.querySelector('#freeze')"));
+  assert.equal(await js("!!document.querySelector('#received-brief')"),false,'shipped Studio has no receiving affordance');
+  await viewport(320,800);await rpc('Page.navigate',{url:pathToFileURL(path.join(older,'review.zh.html')).href});
+  await waitFor(()=>js("document.documentElement.lang==='zh-CN'"));
+  assert.match(await js("document.querySelector('#move').innerText"),/至少 8 分钟/);
+  assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true);
+  await shot('recipient-before-report.png');
+  const baseline=execFileSync(python,['-I',published,'routing','check-brief',bundle,'--expect',exact],{cwd:temp,encoding:'utf8'});
+  assert.match(baseline,/matched the supplied brief digest/);
+  assert.doesNotMatch(baseline,/68 minutes|next step/);
+ }
+ await viewport(1152,900);await rpc('Page.navigate',{url:routeAddr});await waitFor(()=>js("!!document.querySelector('#received-open')"));
+ await tap('#received-open');assert.equal(await js("document.querySelector('#received-brief').open"),true,'receiver section opens by keyboard');
+ await js("document.querySelector('#received-lang').value='en';document.querySelector('#received-lang').dispatchEvent(new Event('change'))");
+ await pickFiles('#received-zip',[bundle]);await tap('#received-check');
+ await waitFor(()=>js("document.querySelector('#received-report').dataset.proof==='internal_only'"));
+ assert.equal(await js("document.activeElement.id"),'received-title');
+ assert.doesNotMatch(await js("document.querySelector('#received-report').innerText"),/68 minutes|390c50|launch/,'no anchor does not imply permission or reveal the finding or a hash to self-certify');
+ const setPin=async value=>js("document.querySelector('#received-pin').value="+JSON.stringify(value)+";document.querySelector('#received-pin').dispatchEvent(new Event('input'))");
+ await setPin(freeze);assert.equal(await js("document.querySelector('#received-report').hidden"),true,'changed input hides old inspection');
+ await tap('#received-check');await waitFor(()=>js("document.querySelector('#received-error').textContent.includes('not the frozen-input lock digest')"));
+ assert.equal(await js('document.activeElement.id'),'received-error');
+ assert.equal(await js("document.querySelector('#received-report').hidden"),true);
+ await setPin(exact);await tap('#received-check');
+ await waitFor(()=>js("document.querySelector('#received-report').dataset.proof==='digest_matches' && !document.querySelector('#received-report').hidden"));
+ assert.match(await js("document.querySelector('#received-next').innerText"),/68 minutes.+60 net minutes.+8 additional net minutes/);
+ assert.match(await js("document.querySelector('#received-proof').innerText"),/No sender identity, result replay, or approval/);
+ assert.equal(await js("['tickets','incumbent','candidate','staffing','audit-file'].every(id=>!document.getElementById(id).files.length)"),true,'recipient does not provide producer inputs');
+ await shot('recipient-after-desktop.png');
+ await viewport(320,840);await js("document.querySelector('#received-lang').value='zh-CN';document.querySelector('#received-lang').dispatchEvent(new Event('change'))");
+ assert.equal(await js("document.querySelector('#received-brief').lang"),'zh-CN');
+ assert.match(await js("document.querySelector('#received-next').innerText"),/至少 8 分钟/);
+ assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true,'recipient at 320 CSS px no overflow');
+ await shot('recipient-after-zh-320.png');
+ await tap('#received-clear');assert.equal(await js("document.querySelector('#received-report').hidden&&document.querySelector('#received-zip').files.length===0&&document.querySelector('#received-pin').value===''"),true);
+ await rpc('Page.reload');await waitFor(()=>js("!!document.querySelector('#received-open')"));
+ assert.equal(await js("!document.querySelector('#received-brief').open&&document.querySelector('#received-report').hidden&&localStorage.length===0"),true,'no received result survives refresh');
+ await viewport(1152,900);await tap('#stress');await waitFor(()=>js("!document.querySelector('#brief-receipt').hidden"));
+ await js("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedForQA=text}}})");
+ await tap('#copy-brief-pin');await waitFor(()=>js("document.querySelector('#copy-brief-pin').textContent==='ZIP digest copied'"));
+ assert.equal(await js('window.copiedForQA'),exact,'producer copies the full ZIP digest, not the freeze lock');
+ console.log('PASS: '+(published?'same v3.1 ZIP previously required reading HTML + separate terminal verification; ':'')+'one offline receiving surface with keyboard, typed proof, 320px en/zh, no original tickets, transient result and exact producer copy.');
  assert.deepEqual(exceptions,[]);assert.deepEqual(external,[]);console.log('PASS: source Studio workflows, actual roster dossier import, bad pin, evidence-only replay, keyboard and focus, en/zh and responsive sizing; no external requests or JS exceptions.');
 }finally{
- if(socket)socket.close();if(web)web.kill();if(browser)browser.kill();
+ if(socket)socket.close();if(oldWeb)oldWeb.kill();if(web)web.kill();if(browser)browser.kill();
  await pause(350);await fs.rm(temp,{recursive:true,force:true,maxRetries:6,retryDelay:200});
 }

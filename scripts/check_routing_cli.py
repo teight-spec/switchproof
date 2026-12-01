@@ -98,6 +98,22 @@ def inspect(artifact):
             share = p / "shareable-brief.zip"
             public_sha = sha256(share.read_bytes()).hexdigest()
             run("check-brief", share, "--expect", public_sha)
+            assert (
+                json.loads(run("inspect-brief", share, "--json", exit=3))[
+                    "verification"
+                ]
+                == "internal_only"
+            )
+            run("inspect-brief", share, "--expect", key, exit=1)
+            received = json.loads(
+                run("inspect-brief", share, "--expect", public_sha, "--json")
+            )
+            assert (
+                received["zip_sha256"] == public_sha
+                and received["state"] == flag
+                and received["coverage"]["attempts"] == 1898
+            )
+            assert "only" in received["scope"]["en"]
             o = root / (scene + "-share-only")
             o.mkdir()
             with ZipFile(share) as z:

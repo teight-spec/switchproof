@@ -16,6 +16,7 @@ from .contracts import Invalid, parse_json, sha
 from .bundle import compute, materialize_sample
 from .report import CSS
 from . import docket_studio, routing_studio, routing_io
+from .routing_handoff import browser_inspect
 from .studio_package import zipped
 
 BODY_LIMIT = 12 * 1024 * 1024
@@ -217,6 +218,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, files[name], kinds[Path(name).suffix], download)
 
     def routing_post(self, route, req):
+        if route == "routing/inspect-brief":
+            self.send(200, json.dumps(browser_inspect(req)).encode())
+            return
         if route == "routing/preflight":
             self.send(200, json.dumps(routing_io.browser_preflight(req)).encode())
             return
@@ -271,6 +275,7 @@ class Handler(BaseHTTPRequestHandler):
             "evaluate",
             "reader/evaluate",
             "routing/example",
+            "routing/inspect-brief",
             "routing/preflight",
             "routing/freeze",
             "routing/assess",

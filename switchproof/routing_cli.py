@@ -7,6 +7,7 @@ from .bundle import save_new
 from .contracts import dump, read_limited, sha
 from .routing import create_lock, adapt_ticket_ids
 from .routing_intake import plain_text, preflight
+from .routing_handoff import inspect_path, print_claim
 from .routing_io import (
     SCENARIOS,
     materialize,
@@ -37,6 +38,16 @@ def register(jobs):
     a.add_argument(
         "--expect", help="independently recorded SHA-256 of the complete brief ZIP"
     )
+    a = sub.add_parser(
+        "inspect-brief",
+        help="read a received shareable routing brief with its separately recorded ZIP digest",
+    )
+    a.add_argument("zip", type=Path)
+    a.add_argument(
+        "--expect", help="full ZIP SHA-256 from the change ticket, not the freeze lock"
+    )
+    a.add_argument("--lang", choices=("en", "zh-CN"), default="en")
+    a.add_argument("--json", action="store_true")
     a = sub.add_parser(
         "inputs", help="export public rehearsal fixtures and narrow example headers"
     )
@@ -98,6 +109,13 @@ def register(jobs):
 
 def dispatch(a):
     job = a.routing_job
+    if job == "inspect-brief":
+        d = inspect_path(a.zip, a.expect)
+        if a.json:
+            print(dump(d).decode(), end="")
+        else:
+            print(print_claim(d, a.lang))
+        return 3 if d["verification"] == "internal_only" else 0
     if job == "check-brief":
         h = check_brief(a.zip, a.expect)
         print(
@@ -152,8 +170,10 @@ def dispatch(a):
             f"Replayed exact routing brief and internal worksheets: {doc['decision']}"
         )
         return 0
-    save_new(a.out, shared | private | {"shareable-brief.zip": zipped(shared)})
+    brief = zipped(shared)
+    save_new(a.out, shared | private | {"shareable-brief.zip": brief})
     print(doc["decision"] + " · " + str(a.out / "review.html"))
+    print(f"Shareable ZIP SHA-256: {sha(brief)}")
     if not a.ci:
         return 0
     if doc["evidence_origin"] == "rehearsal":

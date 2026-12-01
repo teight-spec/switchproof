@@ -135,3 +135,29 @@ audit files and lock as `assess`, and `--packet` instead of `--out`. Append
 `--share-only` to verify an extracted report without requiring private
 worksheets; this does not circumvent the need for original inputs during replay.
 No checksums are signatures or legal sign-offs.
+
+## Receive a brief without getting the ticket files
+
+The producer copies **ZIP digest** from the result (or from the separate
+`Shareable ZIP SHA-256` line printed by `routing assess`), and records it in
+the change ticket separately from the attachment. Send the shareable brief
+only. The frozen-input lock printed inside its report is a different digest
+and will not validate this ZIP.
+
+With Local Studio open, choose **Review a received brief**, select the ZIP,
+paste the SHA-256 from the change ticket, then **Check brief**. Leave the
+digest blank only to check internal file integrity; the screen won't show an
+actionable finding without a matching recorded ZIP digest. Read the reported
+finding with the recipient scope, role and next action. No customer contents,
+raw inputs, labels, download/extraction of received material or sender identity
+check. If you need to reproduce the computation, arrange a separate replay by
+someone with the original sources; don't request the private worksheets in a
+broadly shared ticket. If the package is a rehearsal, a passing gate is not
+evidence for real traffic.
+
+The equivalent is `routing inspect-brief received.zip --expect <ZIP-SHA-256>`
+with `--lang zh-CN` or `--json` if useful. Exit 0 means successfully read a
+report tied to the supplied digest, whether its finding is Hold or Pass;
+never use this as a rollout gate. Exit 3 means only the internal checks passed
+and the independent anchor is missing; exit 1 means it could not be verified.
+The older `check-brief` and all previous ZIPs remain compatible.

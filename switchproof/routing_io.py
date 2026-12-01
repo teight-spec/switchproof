@@ -223,8 +223,12 @@ BRIEF_FILES = (
 )
 
 
-def check_brief(path, expected=None, truth=None):
-    blob = read_limited(path, 8 * 1024 * 1024)
+BRIEF_MAX = 8 * 1024 * 1024
+
+
+def checked_brief_bytes(blob, expected=None, truth=None):
+    if len(blob) > BRIEF_MAX:
+        raise Invalid("shareable brief exceeds 8 MiB")
     d = sha(blob)
     if expected is not None:
         routing.literal_digest(expected, "brief ZIP")
@@ -257,7 +261,11 @@ def check_brief(path, expected=None, truth=None):
                 raise Invalid("brief archive does not match exact replay")
     except (BadZipFile, EOFError, RuntimeError, NotImplementedError, zlib.error) as e:
         raise Invalid("unreadable shareable brief ZIP") from e
-    return d
+    return d, files
+
+
+def check_brief(path, expected=None, truth=None):
+    return checked_brief_bytes(read_limited(path, BRIEF_MAX), expected, truth)[0]
 
 
 def packet_exact(folder, shared, private=None):

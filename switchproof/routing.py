@@ -389,6 +389,24 @@ def to_csv(header, rows):
     return buf.getvalue().encode()
 
 
+def classify_review(loads, gates, audited):
+    if any(x["candidate_excess_minutes"] > 0 for x in loads):
+        return "STOP_CAPACITY"
+    if any(
+        g["status"] == "fail" and g["metric"] == "unavailable_candidate_per_100"
+        for g in gates
+    ):
+        return "STOP_RESULTS"
+    if any(
+        g["status"] == "fail" and g["metric"] in ("wrong_per_100", "extra_cost_per_100")
+        for g in gates
+    ):
+        return "STOP_QUALITY"
+    if not audited or any(g["status"] != "pass" for g in gates):
+        return "AUDIT"
+    return "PILOT_REVIEW"
+
+
 def _bounds(plan, scope, stats, n_scopes):
     p = plan["risk"]
     cost = cost_limits(plan)
@@ -516,28 +534,8 @@ def assess_rows(plan, staff, r, aa, bb, truth):
                 "candidate_review_slots": avail // one,
             }
         )
-    service_fail = any(x["candidate_excess_minutes"] > 0 for x in loads)
-    quality_fail = any(
-        x["status"] == "fail"
-        for x in gates
-        if x["metric"] in ("wrong_per_100", "extra_cost_per_100")
-    )
-    result_fail = any(
-        g["status"] == "fail" and g["metric"] == "unavailable_candidate_per_100"
-        for g in gates
-    )
-    if service_fail:
-        state = "STOP_CAPACITY"
-    elif result_fail:
-        state = "STOP_RESULTS"
-    elif quality_fail:
-        state = "STOP_QUALITY"
-    elif not truth or any(g["status"] != "pass" for g in gates):
-        state = "AUDIT"
-    else:
-        state = "PILOT_REVIEW"
     out = {
-        "decision": state,
+        "decision": classify_review(loads, gates, len(truth)),
         "support": {
             "attempts": len(r),
             "source_groups": stats[None][0].n,
