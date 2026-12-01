@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "study": "Multilingual intent routing",
+  "baseline": "Wordline",
+  "challenger": "Patchline",
+  "baseline_threshold": 0.5,
+  "threshold_grid": [0, 0.15, 0.30, 0.45, 0.55, 0.65, 0.75, 0.82, 0.88, 0.93, 0.97, 0.99, 1],
+  "required_slices": ["en-US", "fr-FR", "zh-CN"],
+  "confidence": 0.95,
+  "minimum_groups": 80,
+  "limits": {"error_per_100": 12, "review_per_100": 40, "delta_cost_per_100": 3},
+  "costs": {"unit": "cost units", "review": 1, "wrong": 6, "baseline_fee": 0, "challenger_fee": 0}
+}
