@@ -152,7 +152,7 @@ def check(artifact, before=False):
             basis = json.loads((target.parent / "adapter.json").read_bytes())
             assert basis["time_basis"] == "workload-event"
             assert basis["roster_sha256"] == sha256(target.read_bytes()).hexdigest()
-            assert basis["inputs"]["tickets"] == sha256(event.read_bytes()).hexdigest()
+            assert basis["inputs"]["ids"] == sha256(event.read_bytes()).hexdigest()
             assert target.read_bytes() == manual.read_bytes()
 
         def review(label, tickets):

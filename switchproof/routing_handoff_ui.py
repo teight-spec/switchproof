@@ -28,13 +28,13 @@ PANEL = """<details id="received-brief" class="received"><summary id="received-o
 <p class="received-help" id="received-hint">Use the ZIP’s separately recorded SHA-256, not the freeze lock printed inside the report. The original ticket files are not needed.</p>
 <div class="actions"><button class="ops-btn" type="submit" id="received-check">Check brief</button><button class="ops-btn secondary" type="button" id="received-clear">Clear</button><select class="language" id="received-lang" aria-label="Readout language"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select></div></form>
 <p class="alert" id="received-error" role="alert" tabindex="-1"></p>
-<div class="readout" id="received-report" hidden role="region" aria-labelledby="received-title"><p class="proof-key" id="received-verified"></p><p class="tier" id="received-scope"></p><p class="identity" id="received-name"></p><h3 tabindex="-1" id="received-title"></h3><p id="received-next"></p><p id="received-metrics" class="identity"></p><p id="received-proof" class="identity"></p></div></details>"""
+<div class="readout" id="received-report" hidden role="region" aria-labelledby="received-title"><p class="proof-key" id="received-verified"></p><p class="tier" id="received-scope"></p><p class="identity" id="received-name"></p><h3 tabindex="-1" id="received-title"></h3><p id="received-next"></p><p id="received-metrics" class="identity"></p><p id="received-timing" class="identity"></p><p id="received-proof" class="identity"></p></div></details>"""
 
 SCRIPT = """
 (() => {
  const field=id=>document.getElementById('received-'+id);
  const form=field('form'), panel=field('brief'), report=field('report'), errorBox=field('error'), lang=field('lang');
- const paper=['verified','scope','name','title','next','metrics','proof'];
+ const paper=['verified','scope','name','title','next','metrics','timing','proof'];
  let revision=0, doc=null;
  const str=(en,zh)=>lang.value==='zh-CN'?zh:en;
  const fmt=x=>x.toLocaleString(lang.value);
@@ -58,6 +58,7 @@ SCRIPT = """
   set('title',matched?doc.finding[u].title:str('Get the recorded ZIP digest','请取得单独记录的 ZIP 摘要'));
   set('next',matched?doc.finding[u].next:doc.notice[u]);
   if(matched){const c=doc.coverage;set('metrics',doc.incumbent+' → '+doc.candidate+' · '+str(fmt(c.audited)+' audited / '+fmt(c.attempts)+' attempts; '+fmt(c.unknown)+' unknown.',fmt(c.attempts)+' 张工单中 '+fmt(c.audited)+' 张已审定，'+fmt(c.unknown)+' 张未知。'))}
+  set('timing',matched?doc.timing_notice[u]:'');
   set('proof',matched?doc.notice[u]:'');report.hidden=false;
   if(focus)field('title').focus();
  }

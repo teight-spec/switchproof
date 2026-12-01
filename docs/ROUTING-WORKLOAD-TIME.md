@@ -50,3 +50,11 @@ The fixture can be replayed offline with Python: run
 `python3 scripts/check_workload_time.py /path/to/old/switchproof.pyz --before`
 for a previously shipped v3.1 package, then run the same script against the
 candidate zipapp **without** `--before` to use the explicit projection.
+
+The explicit projection now produces a byte-for-byte match to the hand-assigned
+workload roster in this fixture, including the exact noon boundary. The legacy
+projection still produces the same early/late split and emits an intake-only
+warning. No dependencies were added: UTC validation, schedule bounds, allocation
+and the frozen roster schema reuse the existing code. The source UI's note is
+readable before freezing and on receipt inspection; it does not attest which
+event was used for a previously prepared roster.

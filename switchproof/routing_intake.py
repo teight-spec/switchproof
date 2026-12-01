@@ -190,6 +190,7 @@ def plain_text(doc):
     p = c["receipt_overlap"]
     lines = [
         "File checks passed. Nothing frozen; no labels read; not a release decision.",
+        "Staffing follows the supplied blocks. Check the agreed workload event; ticket creation is intake only.",
         f"{c['attempted']:,} attempts · receipt rows: {p['both']:,} both, "
         f"{p['incumbent_only']:,} incumbent only, {p['candidate_only']:,} candidate only, {p['neither']:,} neither.",
         f"Usable decisions from both: {c['both_usable']:,}. An explicit error is a receipt but not usable.",

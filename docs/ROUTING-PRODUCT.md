@@ -38,11 +38,12 @@ the tool cannot invent a comparator or clean labels. An export is not enough.
    real reproduction with internal ML/Support Ops on an existing change ticket.
    Try one old, preselected time slice using the supplied roster and results
    templates. A redacted Zendesk-style **ID / Created at** export can help align
-   keys, not provide truth or actual prediction scores. The [vendor export
+   keys, not provide truth, actual prediction scores, or review-arrival times. The [vendor export
    document](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-ticket-user-or-organization-data-from-your-account)
    lists account-time-zone dates, current Group, requester/subject fields,
    and exclusions. Never ingest the full dump. Have Ops explicitly assign the
-   intended fallback desk and the local staffing block by export/time zone.
+   intended fallback desk and block from the agreed workload event, converted
+   to UTC. Ticket-creation blocks are only an intake proxy.
 2. **Intake:** one independent attempt roster; two fixed-version outputs (an
    explicit route/referral or scored label from logs); independently audited
    labels if available. No customer content. Outputs missing from the roster

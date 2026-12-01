@@ -267,6 +267,10 @@ def inspect_received(blob, expect=None):
             "ZIP bytes match the supplied digest. No sender identity, result replay, or approval was verified.",
             "ZIP 与提供的摘要匹配。这没有验证发送人、重算结论或批准上线。",
         ),
+        "timing_notice": local(
+            "Minutes use the supplied shift assignments. This brief does not identify the original timestamps; ticket creation alone is intake, not review workload timing.",
+            "分钟数按提供的班次计算。简报不能证明原始时间依据；工单创建时间只代表进入，不代表人审负载时间。",
+        ),
         "zip_sha256": digest,
         "study": p["study"],
         "owner": p["owner_role"],
@@ -323,6 +327,7 @@ def print_claim(d, lang):
             d["scope"][lang],
             view["title"],
             view["next"],
+            d["timing_notice"][lang],
             f"{role}: {d['owner']} · {arm}",
             cover,
         )

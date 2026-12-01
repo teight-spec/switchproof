@@ -61,7 +61,7 @@ requester or user columns accepted. Protect even pseudonymous IDs.
 
 | Export | Header | Purpose |
 |---|---|---|
-| Attempt roster | `ticket_id,group_id,block,review_team` | One row per attempted ticket. Related tickets share an independently sampled group. Team is the declared human fallback, not true destination. |
+| Attempt roster | `ticket_id,group_id,block,review_team` | One row per attempted ticket. Related tickets share an independently sampled group. Team is the declared human fallback, not true destination. Assign the block by the agreed workload event. |
 | Existing or proposed model/rules, action | `ticket_id,model_version,decision,route` | Decision: `auto` (allowed route required), `review` or `error` (route blank). |
 | Either output, score | `ticket_id,model_version,label,score` | A label from your allowed list and finite [0,1] score. At the frozen threshold or above acts automatically; otherwise goes to review. Scores need not be probabilities. |
 | Staffing | `block,review_team,available_minutes,minutes_per_review` | One row per staffed desk/block. Nonnegative integer spare minutes; positive integer handling minutes. |
@@ -74,20 +74,50 @@ timings. Limits: 100k rows or 32 MiB expanded per CSV; up to 12 teams, 480
 staffing rows, eight audit files. Studio has a combined 7 MiB input limit.
 Counts in reports are for this roster, not a real service's throughput.
 
-### Narrow vendor projection
+### Assign workload blocks, not ticket-creation blocks
 
 [Zendesk CSV export reference](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-ticket-user-or-organization-data-from-your-account)
-describes `ID`, account-local `Created at`, current `Group`, and private
-columns. Do **not** import a full export or infer correct group. Export a
-**pseudonymous** two-field `ID,Created at` projection for a single fallback
-team, or add the operator-assigned third header `Review team` for concurrent
-teams. Convert dates to UTC `YYYY-MM-DDTHH:MM:SSZ` before adaptation; the tool
-never guesses account time zones or ambiguous daylight offsets. Match those
-same IDs across all outputs.
+describes `Created at` as original ticket creation. It is an intake timestamp,
+not the time of routing or a human fallback. Do **not** import a full export,
+use the current Group as truth, or rename creation/latest-assignment time as
+the workload event. A creation-time fit is an intake-only scenario; don't
+use it as evidence that the actual review shift has room.
+
+Before inspecting results or labels, agree on **one event timestamp per
+attempt** at which fallback work would be charged in *both* policies. Obtain
+it for the complete attempted roster, including auto-routes and missing
+results. A timestamp recorded only for tickets the incumbent referred does
+not cover that roster. If the policies can send work to different desks or
+cross shifts due to different routing delays, this common-block model cannot
+establish actual staffing fit. A fully specified `block` and fallback desk
+on each roster row is supported in all versions.
+
+The current source checkout also accepts an exact, pseudonymous projection
+`ID,Workload event UTC` (one fallback desk) or
+`ID,Workload event UTC,Review team` (explicit desk for each row):
+
+```sh
+python3 -m switchproof routing adapt --time-basis workload-event \
+  --export event-projection.csv --schedule slots.csv --out adapted
+```
+
+The published 3.1.0 zipapp does not have this flag; use an explicitly assigned
+roster with it. Keep the new `adapter.json` with the change ticket to document
+the operator-declared timing basis. The freeze locks the resulting roster,
+not the adapter receipt or the provenance of the original timestamps. For
+compatibility, `ID,Created at[,Review team]` still produces the old roster and
+receipt; newer source prints an intake-only warning to stderr. See the
+[four-attempt reproduction](ROUTING-WORKLOAD-TIME.md).
+
+Convert only the chosen timestamp to UTC `YYYY-MM-DDTHH:MM:SSZ` before
+adaptation; the tool never guesses account time zones or ambiguous daylight
+offsets. Use the same opaque IDs in both result exports.
 
 Supply slots in `block,review_team,start_utc,end_utc` with half-open times. Slots
 may overlap **across** different teams. No overlapping slots or reused block
 names **within** one team, because that would pool staffing across shifts.
+Exactly the next shift's start belongs to it; times in a schedule gap are
+refused, not coerced to the nearest shift.
 Adaptation defaults to one group per ticket; check the grouping against your
 sampling frame and coalesce related attempts *before* freezing.
 
@@ -96,6 +126,8 @@ sampling frame and coalesce related attempts *before* freezing.
 Run from an empty directory using source (`python3 -m switchproof`) or the
 same commands with `python3 switchproof.pyz`. This example uses simulated
 staff availability, actual reference predictions and audited class labels.
+The legacy `sanitized-export.csv` is the compatibility intake proxy, not
+observed review-arrival timing.
 
 ```sh
 python3 -m switchproof routing inputs --out exports

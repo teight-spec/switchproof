@@ -1,11 +1,12 @@
 """Operations/ML handoff for a predeclared ticket routing comparison."""
 
 from __future__ import annotations
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from .bundle import save_new
 from .contracts import dump, read_limited, sha
-from .routing import create_lock, adapt_ticket_ids
+from .routing import create_lock, adapt_ticket_ids, TIME_FIELDS
 from .routing_intake import plain_text, preflight
 from .routing_handoff import inspect_path, print_claim
 from .routing_io import (
@@ -27,10 +28,16 @@ def register(jobs):
     sub = r.add_subparsers(dest="routing_job", required=True)
     a = sub.add_parser(
         "adapt",
-        help="convert a sanitized ID/UTC/explicit Review team projection",
+        help="assign review shifts from a declared UTC projection",
     )
     for k in ("export", "schedule", "out"):
         a.add_argument("--" + k, type=Path, required=True)
+    a.add_argument(
+        "--time-basis",
+        choices=tuple(TIME_FIELDS),
+        default="ticket-creation",
+        help="workload-event uses the agreed review workload event; ticket-creation is an intake-only proxy",
+    )
     a = sub.add_parser(
         "check-brief", help="verify a share-only ZIP without ticket files"
     )
@@ -129,7 +136,13 @@ def dispatch(a):
         )
         return 0
     if job == "adapt":
-        save_new(a.out, adapt_ticket_ids(a.export, a.schedule))
+        save_new(a.out, adapt_ticket_ids(a.export, a.schedule, time_basis=a.time_basis))
+        if a.time_basis == "ticket-creation":
+            print(
+                "Timing warning: Created at is intake only, not a routing or review workload timestamp. "
+                "For staffing evidence use --time-basis workload-event with the agreed event in UTC.",
+                file=sys.stderr,
+            )
         print(a.out / "tickets.csv")
         return 0
     if job == "inputs":

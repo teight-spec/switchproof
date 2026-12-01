@@ -29,6 +29,8 @@ RESULT_SCORE = ("ticket_id", "model_version", "label", "score")
 AUDIT = ("ticket_id", "audited_route")
 SOURCE_FIELDS = ("ID", "Created at")
 SOURCE_BY_TEAM = (*SOURCE_FIELDS, "Review team")
+WORKLOAD_FIELDS = ("ID", "Workload event UTC")
+TIME_FIELDS = {"ticket-creation": SOURCE_FIELDS, "workload-event": WORKLOAD_FIELDS}
 SLOTS = ("block", "review_team", "start_utc", "end_utc")
 PLAN = (
     "version",
@@ -609,10 +611,14 @@ def assess(raw, expected, tickets, incumbent, candidate, labels=None):
     return out, audit, paired
 
 
-def adapt_ticket_ids(ticket_headers, schedule):
-    """A projection, never a reader for full vendor dumps."""
+def adapt_ticket_ids(ticket_headers, schedule, *, time_basis="ticket-creation"):
+    """Assign shifts from a declared UTC projection, not from a vendor dump."""
     from bisect import bisect_right
 
+    if not isinstance(time_basis, str) or time_basis not in TIME_FIELDS:
+        raise Invalid("choose ticket-creation or workload-event time basis")
+    fields = TIME_FIELDS[time_basis]
+    legacy = time_basis == "ticket-creation"
     gen = read_table(schedule, SLOTS)
     sched_sha = next(gen)
     by_team = defaultdict(list)
@@ -643,11 +649,11 @@ def adapt_ticket_ids(ticket_headers, schedule):
             raise Invalid("intake schedule overlaps inside a review team")
         dates[s] = [a for a, _, _ in items]
     header = csv_head(ticket_headers)
-    if header not in (SOURCE_FIELDS, SOURCE_BY_TEAM):
+    if header not in (fields, (*fields, "Review team")):
         raise Invalid(
-            "only sanitized ID,Created at[,Review team] is accepted; no final Group or customer details"
+            f"{time_basis} requires sanitized ID,{fields[1]}[,Review team]; no final Group or customer details"
         )
-    if header == SOURCE_FIELDS and len(by_team) != 1:
+    if header == fields and len(by_team) != 1:
         raise Invalid(
             "with concurrent teams supply the explicit operator-assigned Review team column; time alone cannot identify a fallback desk"
         )
@@ -659,7 +665,12 @@ def adapt_ticket_ids(ticket_headers, schedule):
         key, stamp = record[:2]
         s = record[2] if len(record) == 3 else next(iter(by_team))
         safe_text(key, "opaque ticket ID")
-        canonical_time(stamp, "Created at (convert account timezone to UTC)")
+        canonical_time(
+            stamp,
+            "Created at (convert account timezone to UTC)"
+            if legacy
+            else "Workload event UTC (use the agreed event, not ticket creation)",
+        )
         if key in seen:
             raise Invalid(f"ticket row {i}: duplicate ID")
         seen.add(key)
@@ -668,7 +679,7 @@ def adapt_ticket_ids(ticket_headers, schedule):
         j = bisect_right(dates[s], stamp) - 1
         if j < 0 or stamp >= by_team[s][j][1]:
             raise Invalid(
-                f"ticket row {i}: no declared intake slot for this team and UTC timestamp"
+                f"ticket row {i}: no declared {'intake' if legacy else 'workload'} slot for this team and UTC timestamp"
             )
         _, _, b = by_team[s][j]
         data.append((key, key, b, s))
@@ -677,16 +688,19 @@ def adapt_ticket_ids(ticket_headers, schedule):
     g = to_csv(ROSTER, sorted(data))
     if len(g) > MAX_BYTES:
         raise Invalid("adapted roster exceeds maximum output size")
-    return {
-        "tickets.csv": g,
-        "adapter.json": dump(
-            {
-                "schema_version": 3,
-                "source_scope": "explicit operator-projected ID, UTC, review team",
-                "inputs": {"ids": ticket_sha, "schedule": sched_sha},
-                "tickets": len(data),
-                "roster_sha256": sha(g),
-                "note": "No truth or fallback destination is inferred from an exported Group. Review one-ticket grouping before freezing.",
-            }
-        ),
+    adapter = {
+        "schema_version": 3,
+        "source_scope": "explicit operator-projected ID, UTC, review team",
+        "inputs": {"ids": ticket_sha, "schedule": sched_sha},
+        "tickets": len(data),
+        "roster_sha256": sha(g),
+        "note": "No truth or fallback destination is inferred from an exported Group. Review one-ticket grouping before freezing.",
     }
+    if not legacy:
+        adapter.update(
+            source_scope="operator-projected workload event UTC and fallback desk",
+            time_basis=time_basis,
+            timestamp_field=fields[1],
+            note="Use the same event definition for both policies. Timestamp provenance is operator-supplied, not verified. Review one-ticket grouping before freezing.",
+        )
+    return {"tickets.csv": g, "adapter.json": dump(adapter)}

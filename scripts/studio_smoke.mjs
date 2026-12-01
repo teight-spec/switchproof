@@ -223,11 +223,14 @@ try{
  await waitFor(()=>js("document.querySelector('#received-report').dataset.proof==='digest_matches' && !document.querySelector('#received-report').hidden"));
  assert.match(await js("document.querySelector('#received-next').innerText"),/68 minutes.+60 net minutes.+8 additional net minutes/);
  assert.match(await js("document.querySelector('#received-proof').innerText"),/No sender identity, result replay, or approval/);
+ assert.match(await js("document.querySelector('#received-timing').innerText"),/supplied shift assignments.*ticket creation alone is intake/);
+ assert.match(await js("document.querySelector('#intake > p').innerText"),/agreed review workload event, not ticket creation/);
  assert.equal(await js("['tickets','incumbent','candidate','staffing','audit-file'].every(id=>!document.getElementById(id).files.length)"),true,'recipient does not provide producer inputs');
  await shot('recipient-after-desktop.png');
  await viewport(320,840);await js("document.querySelector('#received-lang').value='zh-CN';document.querySelector('#received-lang').dispatchEvent(new Event('change'))");
  assert.equal(await js("document.querySelector('#received-brief').lang"),'zh-CN');
  assert.match(await js("document.querySelector('#received-next').innerText"),/至少 8 分钟/);
+ assert.match(await js("document.querySelector('#received-timing').innerText"),/不代表人审负载时间/);
  assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true,'recipient at 320 CSS px no overflow');
  await shot('recipient-after-zh-320.png');
  await tap('#received-clear');assert.equal(await js("document.querySelector('#received-report').hidden&&document.querySelector('#received-zip').files.length===0&&document.querySelector('#received-pin').value===''"),true);

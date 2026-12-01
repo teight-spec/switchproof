@@ -15,7 +15,7 @@ body{padding-bottom:20px}section[hidden]{display:none}.hero{padding:clamp(25px,4
 <div class="link-line"><a href="reference-inputs.zip" download>Download the working input files</a><button type="button" class="ops-btn secondary" id="normal">Ordinary staffing</button><button type="button" class="ops-btn secondary" id="incomplete">Missing audit labels</button></div>
 HANDOFF_PANEL
 <ol class="process" aria-label="Routing workflow"><li><b>1</b> Freeze inputs</li><li><b>2</b> Open adjudication</li><li><b>3</b> Hand off a decision</li></ol>
-<section class="section" id="intake"><span class="eyebrow">Step 1</span><h2>Freeze the cases and the staffing plan.</h2><p>Export two versions on the same attempted-ticket roster. Start from the template headers. Never upload the full helpdesk export, comments, or requester details.</p>
+<section class="section" id="intake"><span class="eyebrow">Step 1</span><h2>Freeze the cases and the staffing plan.</h2><p>Keep both versions on the same roster. Assign its blocks by the agreed review workload event, not ticket creation. Export only the narrow fields, no comments or requester details.</p>
 <form id="routing-prepare"><div class="workcols"><div class="box input-well"><h3>Inputs from your team</h3><div class="dropfiles">
 <label>Attempted tickets<input type="file" accept=".csv,.gz" id="tickets" required><small>Opaque ID, group, block, review team.</small></label>
 <label>Incumbent results<input type="file" accept=".csv,.gz" id="incumbent" required><small>Explicit decisions or scores.</small></label>
@@ -33,7 +33,7 @@ HANDOFF_PANEL
 <div class="link-line"><button id="copy-pin" type="button" class="ops-btn secondary">Copy pin</button><button id="download-lock" type="button" class="ops-btn secondary">Download lock</button><button id="start-over" type="button" class="ops-btn secondary">Start a new review</button></div>
 <form id="routing-assess"><div class="box file-field block"><label>Audited destinations (optional)<input id="audit-file" type="file" accept=".csv,.gz" multiple></label><small>Select up to eight sheets, including previous audits when adding a handoff result. No audited truth? Continue to see the coverage gap and get a blind worksheet. Do not copy the helpdesk's current Group into this field.</small></div>
 <button id="assess" class="ops-btn" type="submit">Assess the switch</button></form></section>
-<section class="section" id="result-area" hidden><span class="eyebrow">Step 3</span><h2>Hand off the decision.</h2><p id="outcome" class="callout" role="status" aria-live="polite"></p><div class="link-line" id="result-links"></div><div id="brief-receipt" hidden><p class="outline-text">Record the ZIP digest in the change ticket separately from the attachment. It is not the freeze lock.</p><button id="copy-brief-pin" class="ops-btn secondary" type="button">Copy ZIP digest</button><p class="outline-text overview">Shareable ZIP SHA-256: <code id="brief-pin"></code></p></div><p class="outline-text">The brief ZIP excludes ticket IDs. Keep the two private worksheets inside your authorized review team.</p></section>
+<section class="section" id="result-area" hidden><span class="eyebrow">Step 3</span><h2>Hand off the decision.</h2><p id="outcome" class="callout" role="status" aria-live="polite"></p><div class="link-line" id="result-links"></div><p class="outline-text">Shift minutes follow the supplied blocks; this report does not verify their timestamp source.</p><div id="brief-receipt" hidden><p class="outline-text">Record the ZIP digest in the change ticket separately from the attachment. It is not the freeze lock.</p><button id="copy-brief-pin" class="ops-btn secondary" type="button">Copy ZIP digest</button><p class="outline-text overview">Shareable ZIP SHA-256: <code id="brief-pin"></code></p></div><p class="outline-text">The brief ZIP excludes ticket IDs. Keep the two private worksheets inside your authorized review team.</p></section>
 </main><footer>Switchproof · No telemetry · data for this tab lives only in the local app process or your files</footer>
 <script>
 const $=s=>document.querySelector(s);
@@ -68,7 +68,7 @@ function showCheck(d){
  }else{
   const c=d.coverage,p=c.receipt_overlap,q=c.largest_candidate_gap;
   checkedPin=d.draft_lock_sha256;title.textContent='File checks passed.';
-  summary.textContent='Nothing frozen and no labels read. Correct file formats do not establish completeness or approval.';
+  summary.textContent='Nothing frozen and no labels read. Staffing uses the supplied blocks; check their workload event before relying on the result.';
   checkLine(detail,'div',num(c.attempted)+' attempted tickets',num(p.both)+' receipts on both sides · '+num(p.incumbent_only)+' incumbent only · '+num(p.candidate_only)+' candidate only · '+num(p.neither)+' neither');
   checkLine(detail,'div',num(c.both_usable)+' usable decisions on both sides','A receipt with an explicit error still counts as unavailable.');
   for(const [k,m] of Object.entries(c.arms))checkLine(detail,'div',sourceLabels[k],num(m.auto)+' automatic · '+num(m.review)+' review · '+num(m.error)+' explicit errors · '+num(m.absent)+' no receipts');

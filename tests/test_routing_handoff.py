@@ -38,6 +38,7 @@ class RoutingHandoff(unittest.TestCase):
         self.assertIn("60 net minutes", d["finding"]["en"]["next"])
         self.assertIn("至少 8 分钟", d["finding"]["zh-CN"]["next"])
         self.assertIn("No sender identity", d["notice"]["en"])
+        self.assertIn("ticket creation alone is intake", d["timing_notice"]["en"])
         self.assertNotIn(b"case:000", dump(d))
         self.assertNotIn(b"<b>", dump(d))
 

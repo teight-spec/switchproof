@@ -210,6 +210,72 @@ class RouteWorkflow(unittest.TestCase):
             with self.assertRaises(Invalid):
                 routing.adapt_ticket_ids(path, self.data / "intake-schedule.csv")
 
+    def test_workload_event_uses_half_open_block_and_explicit_fallback_desk(self):
+        schedule = self.dir / "slots.csv"
+        schedule.write_bytes(
+            b"block,review_team,start_utc,end_utc\n"
+            b"early,frontline,2026-06-01T08:00:00Z,2026-06-01T12:00:00Z\n"
+            b"late,frontline,2026-06-01T12:00:00Z,2026-06-01T16:00:00Z\n"
+            b"mid,specialists,2026-06-01T10:00:00Z,2026-06-01T15:00:00Z\n"
+        )
+        data = self.dir / "event.csv"
+        data.write_bytes(b"ID,Workload event UTC\nx,2026-06-01T12:00:00Z\n")
+        with self.assertRaisesRegex(Invalid, "time alone"):
+            routing.adapt_ticket_ids(data, schedule, time_basis="workload-event")
+        data.write_bytes(
+            b"ID,Workload event UTC,Review team\n"
+            b"x,2026-06-01T11:59:59Z,frontline\n"
+            b"y,2026-06-01T12:00:00Z,frontline\n"
+            b"z,2026-06-01T12:00:00Z,specialists\n"
+        )
+        output = routing.adapt_ticket_ids(data, schedule, time_basis="workload-event")
+        self.assertEqual(
+            output["tickets.csv"],
+            b"ticket_id,group_id,block,review_team\nx,x,early,frontline\ny,y,late,frontline\nz,z,mid,specialists\n",
+        )
+        receipt = json.loads(output["adapter.json"])
+        self.assertEqual(receipt["time_basis"], "workload-event")
+        self.assertEqual(receipt["timestamp_field"], "Workload event UTC")
+        self.assertEqual(receipt["inputs"]["schedule"], sha(schedule.read_bytes()))
+        self.assertNotIn(b"2026-06-01", output["adapter.json"])
+
+    def test_workload_event_refuses_gap_utc_inference_and_extra_fields(self):
+        schedule = self.dir / "slots.csv"
+        schedule.write_bytes(
+            b"block,review_team,start_utc,end_utc\n"
+            b"early,desk,2026-06-01T08:00:00Z,2026-06-01T12:00:00Z\n"
+            b"late,desk,2026-06-01T13:00:00Z,2026-06-01T16:00:00Z\n"
+        )
+        source = self.dir / "event.csv"
+        for msg, data in (
+            (
+                "no declared workload slot",
+                b"ID,Workload event UTC\nx,2026-06-01T12:00:00Z\n",
+            ),
+            (
+                "no declared workload slot",
+                b"ID,Workload event UTC\nx,2026-06-01T16:00:00Z\n",
+            ),
+            (
+                "Workload event UTC",
+                b"ID,Workload event UTC\nx,2026-06-01T11:00:00+00:00\n",
+            ),
+            (
+                "no final Group or customer details",
+                b"ID,Workload event UTC,Subject\nx,2026-06-01T11:00:00Z,test\n",
+            ),
+            (
+                "requires sanitized ID,Workload event UTC",
+                b"ID,Created at,Workload event UTC\n",
+            ),
+        ):
+            with self.subTest(detail=msg):
+                source.write_bytes(data)
+                with self.assertRaisesRegex(Invalid, msg):
+                    routing.adapt_ticket_ids(
+                        source, schedule, time_basis="workload-event"
+                    )
+
     def test_packet_replay_binds_share_and_internal_files(self):
         _, public, private = self.review()
         received = self.dir / "packet"
