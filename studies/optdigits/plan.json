@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "campaign": "Optical digit routing",
+  "revision": 1,
+  "owner_role": "Routing release owner",
+  "baseline_revision": "centroid-v1",
+  "challenger_revision": "neighbors5-v1",
+  "rollback_ref": "centroid-v1",
+  "evidence_origin": "replay",
+  "deadline_ms": 24,
+  "service_breach_per_100": 8,
+  "label_missing_per_100": 10,
+  "mix_alert_tv": 0.12,
+  "windows": [
+    {"name":"shadow-a","start":"2000-01-01T00:00:00Z","end":"2000-01-01T01:00:00Z","cutoff":"2000-01-02T00:00:00Z"},
+    {"name":"shadow-b","start":"2000-01-03T00:00:00Z","end":"2000-01-03T01:00:00Z","cutoff":"2000-01-04T00:00:00Z"}
+  ],
+  "policy": {
+    "schema_version": 1, "study": "Optical digit routing", "baseline": "Centroid",
+    "challenger": "Neighbors 5", "baseline_threshold": 0,
+    "threshold_grid": [0, 0.15, 0.3, 0.5, 0.7, 0.9],
+    "required_slices": ["light-ink", "dense-ink"], "confidence": 0.95, "minimum_groups": 160,
+    "limits": {"delta_cost_per_100":14, "error_per_100":14, "review_per_100":30},
+    "costs": {"unit":"cost units", "review":0.18, "wrong":1, "baseline_fee":0, "challenger_fee":0}
+  }
+}
