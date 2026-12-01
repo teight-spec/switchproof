@@ -1,0 +1,7 @@
+{
+  "cards":["card_arrival","card_linking","card_delivery_estimate","card_not_working","contactless_not_working","lost_or_stolen_card","visa_or_mastercard","card_about_to_expire","get_physical_card","change_pin"],
+  "cash":["pending_cash_withdrawal","wrong_amount_of_cash_received","atm_support","declined_cash_withdrawal","card_swallowed","wrong_exchange_rate_for_cash_withdrawal","cash_withdrawal_not_recognised","cash_withdrawal_charge"],
+  "transfers":["cancel_transfer","transfer_not_received_by_recipient","declined_transfer","pending_transfer","transfer_timing","beneficiary_not_allowed","transfer_fee_charged","receiving_money","failed_transfer","transfer_into_account","balance_not_updated_after_bank_transfer"],
+  "account":["age_limit","edit_personal_details","why_verify_identity","unable_to_verify_identity","lost_or_stolen_phone","terminate_account","verify_source_of_funds","verify_my_identity","country_support"],
+  "app":["exchange_via_app","automatic_top_up","top_up_limits","pending_top_up","getting_virtual_card","disposable_card_limits","passcode_forgotten","verify_top_up","top_up_failed","apple_pay_or_google_pay"]
+}

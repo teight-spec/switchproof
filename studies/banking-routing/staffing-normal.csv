@@ -1,0 +1,9 @@
+block,review_team,available_minutes,minutes_per_review
+Mon-AM,frontline,1700,3
+Mon-AM,specialists,1000,4
+Mon-PM,frontline,1700,3
+Mon-PM,specialists,1000,4
+Peak,frontline,1700,3
+Peak,specialists,1000,4
+Late,frontline,1700,3
+Late,specialists,1000,4
