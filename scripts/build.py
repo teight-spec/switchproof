@@ -29,6 +29,7 @@ def build(target):
         "studio_package.py",
         "routing.py",
         "routing_io.py",
+        "routing_intake.py",
         "routing_view.py",
         "routing_cli.py",
         "routing_studio.py",

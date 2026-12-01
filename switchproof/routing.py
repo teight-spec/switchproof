@@ -160,6 +160,11 @@ class Route:
 MISSING = Route("absent", None)
 
 
+def require_staff_slot(ticket, staff, row):
+    if (ticket.block, ticket.team) not in staff:
+        raise Invalid(f"ticket row {row}: no planned staffing row for this desk/block")
+
+
 def roster(path, staff):
     gen = read_table(path, ROSTER)
     dig = next(gen)
@@ -174,11 +179,10 @@ def roster(path, staff):
             safe_text(v, f"ticket row {i} {label}", limit)
         if key in data:
             raise Invalid(f"ticket row {i}: duplicate attempted ticket ID")
-        if (b, s) not in staff:
-            raise Invalid(
-                f"ticket row {i}: no planned staffing row for this desk/block"
-            )
-        data[key] = Ticket(key, g, b, s)
+        ticket = Ticket(key, g, b, s)
+        if staff is not None:
+            require_staff_slot(ticket, staff, i)
+        data[key] = ticket
     if not data:
         raise Invalid("attempt roster is empty")
     return data, dig
@@ -213,31 +217,44 @@ def result_shape(path):
 
 
 def results(path, data, cfg, allowed):
+    # Intake can check independent fields while a broken prerequisite is being fixed.
+    # Only a result with its roster, policy and allowed labels is eligible to freeze.
     fields = result_shape(path)
     gen = read_table(path, fields)
     dig = next(gen)
     out = {}
     scored = fields == RESULT_SCORE
     for i, (key, version, x, v) in gen:
-        if key not in data:
+        if data is None:
+            safe_text(key, f"result row {i} ticket ID")
+        elif key not in data:
             raise Invalid(f"result row {i}: ticket ID not in the attempted roster")
         if key in out:
             raise Invalid(
                 f"result row {i}: duplicate result; resolve retries before comparison"
             )
-        if version != cfg["version"]:
+        if cfg is None:
+            safe_text(version, f"result row {i} model version", 70)
+        elif version != cfg["version"]:
             raise Invalid(f"result row {i}: model version differs from frozen policy")
         if scored:
-            if x not in allowed:
+            if allowed is None:
+                safe_text(x, f"result row {i} route label", 48)
+            elif x not in allowed:
                 raise Invalid(f"result row {i}: route label is not allowed")
             score = parsed_float(v, i, "score", 0, 1)
-            out[key] = (
-                Route("auto", x) if score >= cfg["min_score"] else Route("review", None)
-            )
+            if cfg is None:
+                out[key] = Route("unchecked_threshold", None)
+            elif score >= cfg["min_score"]:
+                out[key] = Route("auto", x)
+            else:
+                out[key] = Route("review", None)
         else:
             if x not in ("auto", "review", "error"):
                 raise Invalid(f"result row {i}: decision must be auto, review or error")
-            if (x == "auto" and v not in allowed) or (x != "auto" and v):
+            if x == "auto" and allowed is None:
+                safe_text(v, f"result row {i} automatic route", 48)
+            elif (x == "auto" and v not in allowed) or (x != "auto" and v):
                 raise Invalid(
                     f"result row {i}: an automatic route needs a declared label; review/error must not have one"
                 )
@@ -285,10 +302,11 @@ def inputs(plan, staff, tickets, incumbent, candidate):
     return r, a, b, dict(tickets=rd, incumbent=ad, candidate=bd)
 
 
-def read_prep(plan_path, staff_path, tickets, incumbent, candidate):
-    plan = check_policy(parse_json(read_limited(plan_path, 32768)))
-    staff, sd = staff_table(staff_path)
-    r, a, b, source = inputs(plan, staff_entries(staff), tickets, incumbent, candidate)
+def read_plan(path):
+    return check_policy(parse_json(read_limited(path, 32768)))
+
+
+def prepared(plan, staff, sd, r, a, b, source):
     return {
         "kind": "switchproof.routing-lock",
         "schema_version": 3,
@@ -301,6 +319,13 @@ def read_prep(plan_path, staff_path, tickets, incumbent, candidate):
             "candidate_receipts": len(b),
         },
     }
+
+
+def read_prep(plan_path, staff_path, tickets, incumbent, candidate):
+    plan = read_plan(plan_path)
+    staff, sd = staff_table(staff_path)
+    r, a, b, source = inputs(plan, staff_entries(staff), tickets, incumbent, candidate)
+    return prepared(plan, staff, sd, r, a, b, source)
 
 
 def create_lock(plan_path, staff_path, tickets, incumbent, candidate):

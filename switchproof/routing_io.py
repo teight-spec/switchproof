@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import base64
+from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 from io import BytesIO
@@ -11,6 +12,7 @@ from tempfile import TemporaryDirectory
 from . import routing
 from .contracts import Invalid, keys, parse_json, read_limited, sha
 from .routing_view import report
+from .routing_intake import preflight
 
 ASSET = "banking_routing"
 SCENARIOS = ("normal", "constrained", "incomplete")
@@ -115,7 +117,8 @@ def save_uploaded(doc, key, folder):
     return path, len(blob)
 
 
-def browser_prep(payload):
+@contextmanager
+def browser_intake(payload):
     keys(payload, ("policy", "staffing", *BODY_INPUTS), "routing intake")
     if any(not isinstance(v, str) for v in payload.values()):
         raise Invalid("expected ordinary policy text and local CSVs")
@@ -136,7 +139,17 @@ def browser_prep(payload):
             )
         pol = root / "policy.json"
         pol.write_bytes(policy)
-        return routing.create_lock(pol, *ordered)
+        yield pol, *ordered
+
+
+def browser_prep(payload):
+    with browser_intake(payload) as paths:
+        return routing.create_lock(*paths)
+
+
+def browser_preflight(payload):
+    with browser_intake(payload) as paths:
+        return preflight(*paths)
 
 
 def browser_resume(payload):

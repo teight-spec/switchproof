@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from switchproof import routing  # noqa: E402
 from switchproof.contracts import sha  # noqa: E402
+from switchproof.routing_intake import preflight  # noqa: E402
 from switchproof.routing_io import make_packet  # noqa: E402
 
 
@@ -74,9 +75,11 @@ def measure(n):
             )
         )
         paths = observe("write_generated_csvs", generate, d)
+        preview = observe("intake_preflight", preflight, policy, staff, *paths[:3])
         raw = observe(
             "prepare_and_freeze", routing.create_lock, policy, staff, *paths[:3]
         )
+        assert preview["draft_lock_sha256"] == sha(raw)
         info, shared, private = observe(
             "recheck_merge_score_render", make_packet, raw, sha(raw), *paths
         )

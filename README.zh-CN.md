@@ -1,4 +1,4 @@
-# Switchproof 3.0：工单路由切换评审
+# Switchproof：工单路由切换评审
 
 **换工单路由之前，用同一批旧工单回放两个方案：哪里会错分，哪组哪一班会缺人审时间，再决定要不要试跑。**
 
@@ -22,6 +22,8 @@ Windows 用 `py -3 switchproof.pyz studio`。点 **Open staffing case**，再点
 
 通过仅表示可以提交小流量试跑评审。审批、流量和回滚仍在你原来的变更流程里。
 
-[导入和操作](docs/ROUTING-INPUTS.md) · [选题依据和采用试点](docs/ROUTING-PRODUCT.md) · [复现实验](studies/banking-routing/README.md) · [English](README.md)
+冻结前可点 **Check exports**。它会指出每份文件最先要修的地方，区分两边都有回执、只有一边有和两边都没有，也区分主动报错和没回执。不读审定、不冻结、不做上线决定。如果团队用现有 SQL 或表格已能稳定做同样的校验、排班核对和交接，不用换工具。
+
+[导入和操作](docs/ROUTING-INPUTS.md) · [什么时候值得用，什么时候不值得](docs/ROUTING-THESIS.md) · [复现实验](studies/banking-routing/README.md) · [English](README.md)
 
 原 [1.0 单次比较](docs/ONE-OFF.zh-CN.md)、[2.0 影子档案](docs/DOCKET-README.zh-CN.md) 保留。

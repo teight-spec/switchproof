@@ -4,8 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from .bundle import save_new
-from .contracts import read_limited, sha
+from .contracts import dump, read_limited, sha
 from .routing import create_lock, adapt_ticket_ids
+from .routing_intake import plain_text, preflight
 from .routing_io import (
     SCENARIOS,
     materialize,
@@ -43,6 +44,17 @@ def register(jobs):
     a = sub.add_parser("example", help="run a complete offline reference rehearsal")
     a.add_argument("--scenario", choices=SCENARIOS, default="constrained")
     a.add_argument("--out", type=Path, required=True)
+    a = sub.add_parser(
+        "preflight",
+        help="check inputs and receipt overlap without freezing or reading audits",
+    )
+    for k in ("policy", "staffing", "tickets", "incumbent", "candidate"):
+        a.add_argument("--" + k, type=Path, required=True)
+    a.add_argument(
+        "--json",
+        action="store_true",
+        help="emit a machine-readable diagnostic, not a decision",
+    )
     for job, help in (
         (
             "prepare",
@@ -113,6 +125,13 @@ def dispatch(a):
         save_new(a.out, shared | private | {"shareable-brief.zip": zipped(shared)})
         print(f"{doc['decision']} · rehearsal only. Read: {a.out / 'review.html'}")
         return 0
+    if job == "preflight":
+        review = preflight(a.policy, a.staffing, a.tickets, a.incumbent, a.candidate)
+        if a.json:
+            print(dump(review).decode(), end="")
+        else:
+            print(plain_text(review))
+        return 0 if review["status"] == "READY_TO_FREEZE" else 1
     if job == "prepare":
         raw = create_lock(a.policy, a.staffing, a.tickets, a.incumbent, a.candidate)
         a.out.parent.mkdir(parents=True, exist_ok=True)

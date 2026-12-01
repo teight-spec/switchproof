@@ -8,8 +8,9 @@ from .studio_package import zipped
 
 HOME = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Switchproof · Ticket routing review</title><style>STYLES
 body{padding-bottom:20px}section[hidden]{display:none}.hero{padding:clamp(25px,4vw,49px);grid-template-columns:1.45fr 1fr}.hero h1{font-size:clamp(37px,6vw,68px);margin:12px 0}.process{display:flex;gap:26px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line);list-style:none;font-size:14px;font-weight:630;color:var(--muted)}.process b{display:inline-grid;place-content:center;margin-right:6px;width:23px;height:23px;border-radius:100%;background:#d9e7ee;color:#234a5a}.workcols{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.dropfiles{display:grid;grid-template-columns:1fr 1fr;gap:11px}.dropfiles label,.brief-form label{min-width:0;display:grid;gap:4px;font-size:13px;font-weight:670;color:#284754}.dropfiles input,.file-field input,.brief-form input,.brief-form select,.pinfield{min-width:0;width:100%;padding:8px;border:1px solid #a9bdc6;border-radius:6px;background:#f3f7f8;color:var(--ink);font:13px/1.4 system-ui}.dropfiles input[type=file]::file-selector-button,.file-field input[type=file]::file-selector-button{border:0;background:#cfdee6;color:#224859;border-radius:5px;padding:5px 8px;margin-right:5px;font-weight:660}.brief-form textarea{min-height:170px;width:100%;padding:9px;font:12px/1.4 ui-monospace,monospace;border:1px solid #a9bdc6;border-radius:7px;background:#f4f7f8;color:var(--ink)}.brief-form{display:grid;gap:8px}.ops-btn{display:inline-flex;font:650 14px system-ui;align-items:center;gap:6px;padding:10px 15px;border:1px solid #2c5c71;border-radius:9px;background:#1b4b63;color:#fff;cursor:pointer;text-decoration:none}.hero .ops-btn{background:#c1e7f2;color:#103449;border:1px solid #c1e7f2}.ops-btn.secondary{background:#f5f8fa;color:#295166}.hero .ops-btn.secondary{background:transparent;color:white;border:1px solid #a5c6d7}.ops-btn:hover{filter:brightness(.94)}.ops-btn:disabled{opacity:.55;cursor:wait}.step-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:15px 0}.file-field label{display:grid;gap:6px;font-weight:630}.stream{font-size:14px;color:var(--muted);margin:8px 0}.link-line{display:flex;flex-wrap:wrap;gap:10px 17px}.alert{border-radius:8px;background:#ebdcbf;padding:10px 13px;color:#352c25}.alert:empty{display:none}.input-well{min-width:0}.overview{font-family:ui-monospace,monospace;letter-spacing:0;font-size:12px;overflow-wrap:anywhere}.block{margin:13px 0}.callout{border:1px solid #9cb9c7;background:#edf5f8;padding:15px 16px;border-radius:10px}.sheet-desc{margin:1px 0 10px;min-height:2.1rem}.outline-text{font-size:13px;color:#4f6374}.sm-nav{font-size:13px}@media(max-width:780px){.workcols{grid-template-columns:1fr}.process{gap:7px 14px}.hero{grid-template-columns:1fr}}@media(max-width:460px){.dropfiles{grid-template-columns:1fr}.sm-nav{font-size:11px}.ops-btn{padding:8px 11px}}
+.check-panel{background:#f6fafb;border:1px solid #a9c3cf;border-radius:12px;padding:clamp(13px,3vw,22px);margin:15px 0}.check-panel h3{margin-top:0}.check-panel p{margin:.55rem 0}.check-stat{border-top:1px solid var(--line);padding:.65rem 0;overflow-wrap:anywhere}.check-stat:last-child{padding-bottom:0}.check-panel strong{display:block;font-size:.94rem}.check-lines{margin:0}.check-lines li{padding:.32rem 0}.check-lines small{display:block;color:var(--muted)}
 </style><body><a href="#route-main" class="sr skip">Skip to routing workflow</a><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><nav aria-label="Workspaces" class="ops-nav sm-nav"><a href="../reader/">Shadow docket</a><a href="../">One-off comparison</a></nav></header><main id="route-main" tabindex="-1">
-<section class="hero"><div><span class="eyebrow">Support operations · 3.0</span><h1>Review a router switch.</h1><p>Compare both policies on the same past tickets. Find the misroutes and the team that runs out of review minutes before you ask to enable traffic.</p><div class="step-actions"><button id="stress" class="ops-btn" type="button">Open staffing case</button><a class="ops-btn secondary" href="#intake">Use my exports</a></div></div><div class="hero-aside"><b>275 → 172</b><small>referrals in the bundled rehearsal, yet one shift cannot fit</small><b>Local only</b><small>No helpdesk sign-in, customer text, or production changes.</small></div></section>
+<section class="hero"><div><span class="eyebrow">Support operations · 3.1</span><h1>Review a router switch.</h1><p>Compare both policies on the same past tickets. Find the misroutes and the team that runs out of review minutes before you ask to enable traffic.</p><div class="step-actions"><button id="stress" class="ops-btn" type="button">Open staffing case</button><a class="ops-btn secondary" href="#intake">Use my exports</a></div></div><div class="hero-aside"><b>275 → 172</b><small>referrals in the bundled rehearsal, yet one shift cannot fit</small><b>Local only</b><small>No helpdesk sign-in, customer text, or production changes.</small></div></section>
 <div class="link-line"><a href="reference-inputs.zip" download>Download the working input files</a><button type="button" class="ops-btn secondary" id="normal">Ordinary staffing</button><button type="button" class="ops-btn secondary" id="incomplete">Missing audit labels</button></div>
 <ol class="process" aria-label="Routing workflow"><li><b>1</b> Freeze inputs</li><li><b>2</b> Open adjudication</li><li><b>3</b> Hand off a decision</li></ol>
 <section class="section" id="intake"><span class="eyebrow">Step 1</span><h2>Freeze the cases and the staffing plan.</h2><p>Export two versions on the same attempted-ticket roster. Start from the template headers. Never upload the full helpdesk export, comments, or requester details.</p>
@@ -21,7 +22,8 @@ body{padding-bottom:20px}section[hidden]{display:none}.hero{padding:clamp(25px,4
 </div></div>
 <div class="box brief-form"><h3>Rules agreed before labels</h3><label>Study name<input id="study" maxlength="80"></label><label>Owner role<input id="owner" maxlength="60"></label><label>Reported origin<select id="origin"><option value="rehearsal">Rehearsal</option><option value="historical">Historical release review</option></select></label>
 <details><summary>Version names, gates and destination list</summary><p class="outline-text">Submitted as the exact JSON policy. Choose your actual queues, model version names and risk limits.</p><label for="route-policy" class="sr">Routing policy JSON</label><textarea id="route-policy" spellcheck="false">POLICY</textarea></details></div></div>
-<div class="step-actions"><button id="freeze" class="ops-btn" type="submit">Freeze these inputs</button><small class="outline-text">Up to 7 MiB combined · larger studies use the CLI.</small></div></form>
+<div class="step-actions"><button id="check-exports" class="ops-btn secondary" type="button">Check exports</button><button id="freeze" class="ops-btn" type="submit">Freeze these inputs</button><small class="outline-text">Up to 7 MiB combined · larger studies use the CLI.</small></div></form>
+<section class="check-panel" id="export-check" aria-labelledby="check-title" hidden><h3 id="check-title" tabindex="-1"></h3><p id="check-summary"></p><div id="check-details"></div></section>
 <details id="resume-zone"><summary>Resume a saved decision</summary><p>Choose the same three source exports above, then supply the saved lock and your independently recorded pin. There is no need to re-upload the staff sheet when resuming.</p><div class="dropfiles"><label>Saved lock JSON<input id="resume-lock" type="file" accept=".json"></label><label>Recorded lock SHA-256<input id="resume-pin" type="text" maxlength="64" spellcheck="false"></label></div><button class="ops-btn secondary" id="resume" type="button">Verify and resume</button></details>
 <p id="routing-status" class="alert" role="status" aria-live="polite"></p></section>
 <section class="section" id="adjudication" hidden><span class="eyebrow">Step 2</span><h2 tabindex="-1" id="audit-title">Open audited destinations.</h2><p class="callout">Inputs are frozen in this tab. Keep a copy of the lock and independently record the pin in your change ticket before opening the labels. The software can't prove when someone first saw them.</p>
@@ -34,10 +36,15 @@ body{padding-bottom:20px}section[hidden]{display:none}.hero{padding:clamp(25px,4
 <script>
 const $=s=>document.querySelector(s);
 const statusEl=$('#routing-status'),out=$('#outcome'),links=$('#result-links'),result=$('#result-area');
-const sourceNames=['tickets','incumbent','candidate'];let frozen=null;
-const allButtons=['#stress','#normal','#incomplete','#freeze','#assess','#resume'];
-function busy(v){for(const x of allButtons)$(x).disabled=v}
+const sourceNames=['tickets','incumbent','candidate'];let frozen=null,revision=0,checkedPin=null;
+const allButtons=['#stress','#normal','#incomplete','#freeze','#assess','#resume','#check-exports'];
+const sourceLabels={policy:'Policy',staffing:'Staffed minutes',tickets:'Attempted tickets',incumbent:'Incumbent results',candidate:'Candidate results'};
+function busy(v){for(const x of allButtons)$(x).disabled=v;if(frozen)for(const x of ['#freeze','#resume','#check-exports'])$(x).disabled=true}
 function error(text,where){(where||statusEl).textContent=text}
+function clearCheck(){checkedPin=null;$('#export-check').hidden=true;$('#check-details').replaceChildren()}
+function sourceChanged(){revision++;clearCheck();error('')}
+for(const x of [...sourceNames,'staffing'])$('#'+x).addEventListener('change',sourceChanged);
+for(const x of ['study','owner','origin','route-policy'])$('#'+x).addEventListener('input',sourceChanged);
 function sync(){try{const p=JSON.parse($('#route-policy').value);$('#study').value=p.study;$('#owner').value=p.owner_role;$('#origin').value=p.origin;}catch{}}
 for(const [field,key] of [['#study','study'],['#owner','owner_role'],['#origin','origin']])$(field).addEventListener('input',()=>{try{const p=JSON.parse($('#route-policy').value);p[key]=$(field).value;$('#route-policy').value=JSON.stringify(p,null,2)}catch{error('Fix the full JSON policy before editing these fields.')}});
 $('#route-policy').addEventListener('input',sync);sync();
@@ -45,6 +52,32 @@ async function post(path,payload){const r=await fetch(path,{method:'POST',header
 function pack(bytes){let str='';for(let k=0;k<bytes.length;k+=8192)str+=String.fromCharCode(...bytes.subarray(k,k+8192));return btoa(str)}
 async function readFiles(list,optional=[]){let count=0;const found={};for(const [key,el] of list){const f=$(el).files[0];if(!f&&!optional.includes(key))throw Error('Choose the '+key+' CSV first.');if(f) count+=f.size;found[key]=f}
 if(count>7340032)throw Error('Use CLI for more than 7 MiB of input.');const items={};for(const [key,f] of Object.entries(found))items[key]=f?pack(new Uint8Array(await f.arrayBuffer())):'';return items}
+async function intakeBody(){const files=await readFiles([...sourceNames,'staffing'].map(n=>[n,'#'+n]));return {...files,policy:$('#route-policy').value}}
+const num=n=>n.toLocaleString();
+function checkLine(root,tag,heading,body,hint){const line=document.createElement(tag),label=document.createElement('strong');line.className=tag==='li'?'':'check-stat';label.textContent=heading;line.append(label,body);if(hint){const note=document.createElement('small');note.textContent=hint;line.append(note)}root.append(line)}
+function showCheck(d){
+ const panel=$('#export-check'),title=$('#check-title'),detail=$('#check-details'),summary=$('#check-summary');detail.replaceChildren();
+ if(d.status==='FIX_INPUTS'){
+  title.textContent='Fix these exports before freezing.';summary.textContent='First issue in each source. Nothing frozen and no labels read.';
+  const list=document.createElement('ul');list.className='check-lines';
+  for(const [k,item] of Object.entries(d.sources))if(item.state==='invalid')checkLine(list,'li',sourceLabels[k],item.detail,item.action);
+  for(const [k,item] of Object.entries(d.sources))if(item.state==='partial')checkLine(list,'li',sourceLabels[k],'Waiting for '+item.pending.map(x=>sourceLabels[x]).join(' and ')+'.');
+  detail.append(list);
+ }else{
+  const c=d.coverage,p=c.receipt_overlap,q=c.largest_candidate_gap;
+  checkedPin=d.draft_lock_sha256;title.textContent='File checks passed.';
+  summary.textContent='Nothing frozen and no labels read. Correct file formats do not establish completeness or approval.';
+  checkLine(detail,'div',num(c.attempted)+' attempted tickets',num(p.both)+' receipts on both sides · '+num(p.incumbent_only)+' incumbent only · '+num(p.candidate_only)+' candidate only · '+num(p.neither)+' neither');
+  checkLine(detail,'div',num(c.both_usable)+' usable decisions on both sides','A receipt with an explicit error still counts as unavailable.');
+  for(const [k,m] of Object.entries(c.arms))checkLine(detail,'div',sourceLabels[k],num(m.auto)+' automatic · '+num(m.review)+' review · '+num(m.error)+' explicit errors · '+num(m.absent)+' no receipts');
+  if(q) checkLine(detail,'div','Most candidate unavailable: '+q.review_team+' / '+q.block,num(q.candidate_unavailable)+' of '+num(q.attempted)+' (incumbent '+num(q.incumbent_unavailable)+'). Inspect collection for this shift.');
+  if(!c.both_usable)checkLine(detail,'div','No comparable results','Request both exports on the same original roster; do not remove unmatched tickets.');
+ }
+ panel.hidden=false;title.focus();
+}
+$('#check-exports').onclick=async()=>{const at=revision;busy(true);clearCheck();error('Checking exports without opening audit labels…');try{
+ const d=await post('preflight',await intakeBody());if(at!==revision)return;showCheck(d);error('');
+}catch(e){if(at===revision)error(e.message)}finally{busy(false)}};
 function reveal(d){result.hidden=false;$('#brief-pin').textContent=d.brief_pin;out.textContent=d.decision.replaceAll('_',' ')+' · '+d.origin;links.replaceChildren();for(const [file,text,download] of [['review.html','Read the decision'],['review.zh.html','中文结论'],['shareable-brief.zip','Save shareable brief','switchproof-shareable-brief.zip'],['private-blind-audit.csv','Private blind audit sheet','private-blind-audit.csv'],['private-confirmed-errors.csv','Private new misroutes','private-confirmed-errors.csv']]){
 const a=document.createElement('a');a.href=d.prefix+file;a.textContent=text;if(download)a.download=download;links.append(a)}links.firstChild.focus()}
 async function example(kind){busy(true);error('Opening the captured rehearsal…');try{reveal(await post('example',{scenario:kind}));error('')}catch(e){error(e.message)}finally{busy(false)}}
@@ -53,10 +86,10 @@ function stage2(doc){
  frozen=doc;$('#route-pin').textContent=frozen.pin;$('#brief-count').textContent=frozen.attempts.toLocaleString()+' attempted tickets frozen';$('#adjudication').hidden=false;$('#audit-title').focus();
  for(const input of $('#routing-prepare').elements)input.disabled=true;error('');
 }
-$('#routing-prepare').onsubmit=async event=>{event.preventDefault();busy(true);error('Checking case IDs, versions and staffing…');try{
-const body=await readFiles([...sourceNames,'staffing'].map(n=>[n,'#'+n]));body.policy=$('#route-policy').value;stage2(await post('freeze',body));
+$('#routing-prepare').onsubmit=async event=>{event.preventDefault();const at=revision,preview=checkedPin;busy(true);error('Checking case IDs, versions and staffing…');try{
+const d=await post('freeze',await intakeBody());if(at!==revision||(preview&&d.pin!==preview)){clearCheck();throw Error('Inputs changed during the check. Review the selected files before freezing.')}stage2(d);
 }catch(e){error(e.message)}finally{busy(false);if(frozen)$('#freeze').disabled=$('#resume').disabled=true}};
-$('#resume').onclick=async()=>{busy(true);error('Checking the saved lock and original exports…');try{
+$('#resume').onclick=async()=>{busy(true);clearCheck();error('Checking the saved lock and original exports…');try{
 const l=$('#resume-lock').files[0],expect=$('#resume-pin').value.trim();if(!l||l.size>262144||!/^[0-9a-f]{64}$/.test(expect))throw Error('Choose the original lock and enter its 64-character SHA-256.');
 const body=await readFiles(sourceNames.map(n=>[n,'#'+n]));stage2(await post('resume',{...body,lock:await l.text(),expect}));
 }catch(e){error(e.message)}finally{busy(false);if(frozen)$('#freeze').disabled=$('#resume').disabled=true}};
@@ -68,7 +101,7 @@ const body=await readFiles(sourceNames.map(n=>[n,'#'+n]));const d=await post('as
 }catch(e){result.hidden=false;links.replaceChildren();$('#brief-pin').textContent='';error(e.message,out);out.scrollIntoView()}finally{busy(false);$('#freeze').disabled=$('#resume').disabled=true}};
 $('#copy-pin').onclick=async()=>{try{await navigator.clipboard.writeText(frozen.pin);$('#copy-pin').textContent='Copied'}catch(e){window.getSelection().selectAllChildren($('#route-pin'))}};
 $('#download-lock').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([frozen.lock],{type:'application/json'}));a.download='routing.lock.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-$('#start-over').onclick=()=>{frozen=null;for(const el of $('#routing-prepare').elements)el.disabled=false;$('#adjudication').hidden=true;$('#resume').disabled=false;$('#audit-file').value='';result.hidden=true;out.textContent='';links.replaceChildren();$('#tickets').focus()};
+$('#start-over').onclick=()=>{frozen=null;clearCheck();for(const el of $('#routing-prepare').elements)el.disabled=false;$('#adjudication').hidden=true;$('#resume').disabled=false;$('#audit-file').value='';result.hidden=true;out.textContent='';links.replaceChildren();$('#tickets').focus()};
 </script></body></html>"""
 
 

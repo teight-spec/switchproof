@@ -29,16 +29,21 @@ opens the built-in read-only rehearsal in two activations. For your data:
 1. Download the working files as templates. Choose four minimal CSVs (attempts,
    incumbent, candidate and staffing). Open the policy details to set your real
    model/version names, allowed destinations, thresholds and gates.
-2. **Freeze these inputs.** Download the lock and independently record its
+2. **Check exports**, if you need to reconcile the files before freezing. The
+   check identifies the first issue per source; correcting it may reveal later
+   issues in that source. A returned error is a receipt, not a usable decision;
+   missing results remain in the attempted total. The check does not examine
+   labels or show a release decision. Recheck after any upstream repair.
+3. **Freeze these inputs.** Download the lock and independently record its
    SHA-256 in your actual change ticket. Neither the tool nor this activity
    proves that people had not already opened the labels. Do not tune on them.
-3. Choose zero to eight audited destination sheets and assess. With no labels
+4. Choose zero to eight audited destination sheets and assess. With no labels
    you can inspect staffing and download a blank, blind worklist; missing truth
    is not correct truth. Reopening with more audited data uses the same pinned
    inputs. Keep earlier sheets selected when adding a returned worklist. Blank
    rows never erase known labels. Identical statements across files are allowed;
    nonempty conflicts require an owner decision outside the tool.
-4. Share **only the shareable brief ZIP** and its independently recorded digest.
+5. Share **only the shareable brief ZIP** and its independently recorded digest.
    Keep the worksheet and confirmed new error IDs internal. The capacity
    decision on the case report is a concrete handoff, not a deployment. Outside
    Switchproof, write the owner/time cap/abort action in the change ticket.
@@ -96,6 +101,9 @@ staff availability, actual reference predictions and audited class labels.
 python3 -m switchproof routing inputs --out exports
 python3 -m switchproof routing adapt --export exports/sanitized-export.csv \
   --schedule exports/intake-schedule.csv --out adapted
+python3 -m switchproof routing preflight --policy exports/policy.json \
+  --staffing exports/staffing-constrained.csv --tickets adapted/tickets.csv \
+  --incumbent exports/incumbent.csv.gz --candidate exports/candidate.csv.gz
 PIN=$(python3 -m switchproof routing prepare --policy exports/policy.json \
   --staffing exports/staffing-constrained.csv --tickets adapted/tickets.csv \
   --incumbent exports/incumbent.csv.gz --candidate exports/candidate.csv.gz \
@@ -105,6 +113,13 @@ python3 -m switchproof routing assess --lock routing.lock.json --expect "$PIN" \
   --candidate exports/candidate.csv.gz --audit exports/audits.csv.gz --out packet
 python3 -m switchproof routing check-brief packet/shareable-brief.zip
 ```
+
+`preflight` exits 0 for files that can be frozen (including a valid outage
+capture), or 1 for invalid or unreadable inputs. It writes no files and takes
+no audit option. `--json` emits a machine-readable local diagnostic including
+counts and a draft hash; it is not an independently recorded lock or the
+shareable release brief. Desk names may be internal. Freeze revalidates from
+source and creates the only lock used by assessment.
 
 Repeat `--audit existing.csv --audit newly-completed.csv` to merge eight or
 fewer files. Review output marks an explicit rehearsal when bundled inputs match

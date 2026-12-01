@@ -217,6 +217,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, files[name], kinds[Path(name).suffix], download)
 
     def routing_post(self, route, req):
+        if route == "routing/preflight":
+            self.send(200, json.dumps(routing_io.browser_preflight(req)).encode())
+            return
         if route in ("routing/freeze", "routing/resume"):
             lock = (
                 routing_io.browser_prep
@@ -268,6 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             "evaluate",
             "reader/evaluate",
             "routing/example",
+            "routing/preflight",
             "routing/freeze",
             "routing/assess",
             "routing/resume",

@@ -124,7 +124,35 @@ try{
  await pickFiles('#candidate',[fixturePath('audits.csv.gz')]);await pickFiles('#staffing',[fixturePath('staffing-normal.csv')]);
  await tap('#freeze');await waitFor(()=>js("document.querySelector('#routing-status').textContent.includes('prediction file must be')"));
  assert.equal(await js("document.querySelector('#adjudication').hidden"),true,'invalid input must not open label stage');
- await pickFiles('#candidate',[fixturePath('candidate.csv.gz')]);await tap('#freeze');
+ const wrongStaff=path.join(temp,'unprojected-staffing.csv');
+ await fs.writeFile(wrongStaff,(await fs.readFile(fixturePath('staffing-normal.csv'),'utf8')).replace('minutes_per_review','minutes_per_review,unused'));
+ await pickFiles('#staffing',[wrongStaff]);await tap('#check-exports');
+ await waitFor(()=>js("document.querySelector('#check-title').innerText==='Fix these exports before freezing.'"));
+ assert.equal(await js('document.activeElement.id'),'check-title');
+ assert.match(await js("document.querySelector('#check-details').innerText"),/Staffed minutes[\s\S]+Candidate results[\s\S]+prediction file/);
+ assert.equal(await js("document.querySelector('#adjudication').hidden"),true,'a check must not open labels');
+ await shot('intake-fixes.png');
+ await pickFiles('#staffing',[fixturePath('staffing-normal.csv')]);
+ assert.equal(await js("document.querySelector('#export-check').hidden"),true,'file edit clears previous result');
+ await pickFiles('#candidate',[fixturePath('candidate.csv.gz')]);
+ // A late response must not flash the old result or mark changed inputs checked.
+ await js("window.actualFetch=window.fetch;window.fetch=async(...args)=>{const response=await actualFetch(...args);if(args[0]==='preflight')await new Promise(resolve=>window.deliverCheck=resolve);return response}");
+ await tap('#check-exports');await waitFor(()=>js("typeof window.deliverCheck==='function'"));
+ await js("document.querySelector('#study').value='Changed study';document.querySelector('#study').dispatchEvent(new Event('input'));window.deliverCheck();window.fetch=window.actualFetch");
+ await waitFor(()=>js("!document.querySelector('#check-exports').disabled"));
+ assert.equal(await js("document.querySelector('#export-check').hidden"),true,'an edit made while checking invalidates the delayed response');
+ await js("document.querySelector('#study').value='Support routing rehearsal';document.querySelector('#study').dispatchEvent(new Event('input'))");
+ await tap('#check-exports');await waitFor(()=>js("document.querySelector('#check-title').innerText==='File checks passed.'"));
+ assert.match(await js("document.querySelector('#check-details').innerText"),/1,?898 receipts on both sides/);
+ await viewport(390,830);assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true,'intake compact width');
+ await shot('intake-mobile.png');await viewport(1152,900);
+ // Even a data update without an input event cannot carry the check to other bytes.
+ await js("window.realPolicy=document.querySelector('#route-policy').value;document.querySelector('#route-policy').value=realPolicy.replace('Support routing rehearsal','Different same-shape study')");
+ await tap('#freeze');await waitFor(()=>js("document.querySelector('#routing-status').innerText.includes('Inputs changed')"));
+ assert.equal(await js("document.querySelector('#adjudication').hidden"),true);
+ await js("document.querySelector('#route-policy').value=realPolicy;document.querySelector('#route-policy').dispatchEvent(new Event('input'))");
+ await tap('#check-exports');await waitFor(()=>js("!document.querySelector('#export-check').hidden"));
+ await tap('#freeze');
  await waitFor(()=>js("!document.querySelector('#adjudication').hidden"));
  assert.equal(await js('document.activeElement.id'),'audit-title');
  const pin=await js("document.querySelector('#route-pin').innerText");
@@ -150,7 +178,7 @@ try{
  assert.match(await js("document.querySelector('#outcome').textContent"),/rehearsal/);
  await key('Enter');await waitFor(()=>js("document.querySelector('h1').innerText==='Ready for a pilot review.'"));
  await viewport(1152,900);await shot('routing-ready.png');
- console.log('3.0 scripted workflow with an intentional bad file, a stale pin, and resume: '+interactions+' file selections/activations; '+Math.round(performance.now()-startV3)+' ms browser automation. Not a human completion time.');
+ console.log('Routing, two intake source faults, changed-preview denial, stale lock and resume: '+interactions+' file selections/activations; '+Math.round(performance.now()-startV3)+' ms browser automation. Not a human completion time.');
  assert.deepEqual(exceptions,[]);assert.deepEqual(external,[]);console.log('PASS: source Studio workflows, actual roster dossier import, bad pin, evidence-only replay, keyboard and focus, en/zh and responsive sizing; no external requests or JS exceptions.');
 }finally{
  if(socket)socket.close();if(web)web.kill();if(browser)browser.kill();

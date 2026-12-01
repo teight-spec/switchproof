@@ -1,11 +1,11 @@
-# Switchproof 3.0 · Ticket routing review
+# Switchproof · Ticket routing review
 
 **Before replacing a ticket router, replay both policies on the same past
 tickets. See the wrong routes and the exact team and shift that would run
 out of review time.**
 
 [中文说明](README.zh-CN.md) · [Use your own exports](docs/ROUTING-INPUTS.md) ·
-[Study and raw reproduction](studies/banking-routing/README.md)
+[When to use it instead of SQL](docs/ROUTING-THESIS.md) · [Study and raw reproduction](studies/banking-routing/README.md)
 
 ## A better overall number is not a passing shift
 
@@ -39,6 +39,11 @@ Open the staffing case, or select your own exports. For an installation-free
 look, [download the routing brief](https://github.com/teight-spec/switchproof/releases/latest/download/routing-reviews.zip)
 and open `constrained/review.zh.html` or `constrained/review.html`.
 
+Before freezing your inputs, use **Check exports** (CLI: `routing preflight`).
+It names the file owners to go back to, shows which attempts have receipts on
+one or both sides, and distinguishes declared errors from missing rows. It does
+not read audits or give clearance to deploy.
+
 ## Who should use this?
 
 A support operations owner and a technical owner who can run or export both
@@ -61,6 +66,8 @@ authorize or schedule either action.
 If you only need the native classifications or live assignments in your
 helpdesk, use its existing built-in workflow. If you have only one export or
 no way to attest the attempted denominator, don't use this to certify a change.
+If your spreadsheet/SQL and evaluator already do a correct, repeatable staffed
+release review with a handoff both owners can verify, keep that workflow.
 
 ## Versions, method, and rights
 
