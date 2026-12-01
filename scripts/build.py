@@ -26,6 +26,12 @@ def build(target):
         "docket_studio.py",
         "report.py",
         "studio.py",
+        "studio_package.py",
+        "routing.py",
+        "routing_io.py",
+        "routing_view.py",
+        "routing_cli.py",
+        "routing_studio.py",
         "sealing.py",
         "sample/policy.json",
         "sample/paired.csv.gz",
@@ -49,6 +55,24 @@ def build(target):
         ):
             path = PurePosixPath("switchproof/sample/optdigits") / scenario / name
             items[str(path)] = (ROOT / path).read_bytes()
+    for name in (
+        "tickets.csv.gz",
+        "incumbent.csv.gz",
+        "candidate.csv.gz",
+        "audits.csv.gz",
+        "partial-audits.csv.gz",
+        "sanitized-export.csv",
+        "intake-schedule.csv",
+        "policy.json",
+        "staffing-normal.csv",
+        "staffing-constrained.csv",
+        "taxonomy.json",
+        "provenance.json",
+        "NOTICE.md",
+        "LICENSE-CC-BY-4.0.txt",
+    ):
+        path = PurePosixPath("switchproof/sample/banking_routing") / name
+        items[str(path)] = (ROOT / path).read_bytes()
     items["RIGHTS.md"] = (ROOT / "RIGHTS.md").read_bytes()
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w") as z:

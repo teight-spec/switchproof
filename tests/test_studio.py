@@ -149,3 +149,53 @@ class StudioTest(unittest.TestCase):
         self.assertEqual(data["verdict"], "READY_FOR_CANARY")
         p = data["prefix"].removeprefix("../")
         self.assertIn(b"Arithmetic was not replayed", self.request(p + "review-en")[1])
+
+    def test_ticket_workflow_freeze_assess_and_separate_downloads(self):
+        from switchproof.routing_io import asset_dir
+
+        sample = asset_dir()
+
+        def f(n):
+            return base64.b64encode(sample.joinpath(n).read_bytes()).decode()
+
+        response, html = self.request("routing/")
+        self.assertEqual(response, 200)
+        self.assertIn(b"Review a router switch", html)
+        self.assertNotIn(b"https://", html)
+        prepared = {
+            "policy": sample.joinpath("policy.json").read_text(encoding="utf-8"),
+            "staffing": f("staffing-constrained.csv"),
+            "tickets": f("tickets.csv.gz"),
+            "incumbent": f("incumbent.csv.gz"),
+            "candidate": f("candidate.csv.gz"),
+        }
+        response, raw = self.request("routing/freeze", prepared)
+        self.assertEqual(response, 200)
+        data = json.loads(raw)
+        self.assertEqual(data["attempts"], 1898)
+        self.assertEqual(sha(data["lock"].encode()), data["pin"])
+        body = {k: prepared[k] for k in ("tickets", "incumbent", "candidate")}
+        body.update(lock=data["lock"], expect="0" * 64, audit=[f("audits.csv.gz")])
+        response, raw = self.request("routing/assess", body)
+        self.assertEqual(response, 400)
+        self.assertIn("externally recorded", json.loads(raw)["error"])
+        body["expect"] = data["pin"]
+        response, raw = self.request("routing/assess", body)
+        self.assertEqual(response, 200)
+        result = json.loads(raw)
+        self.assertEqual(result["decision"], "STOP_CAPACITY")
+        p = result["prefix"].removeprefix("../")
+        self.assertIn("至少 8 分钟".encode(), self.request(p + "review.zh.html")[1])
+        zipped_bytes = self.request(p + "shareable-brief.zip")[1]
+        with zipfile.ZipFile(io.BytesIO(zipped_bytes)) as pack:
+            self.assertEqual(
+                set(pack.namelist()),
+                {
+                    "review.html",
+                    "review.zh.html",
+                    "decision.json",
+                    "DATA-NOTICE.txt",
+                    "SHA256.json",
+                },
+            )
+        self.assertIn(b"ticket_id", self.request(p + "private-blind-audit.csv")[1])

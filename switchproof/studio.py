@@ -4,12 +4,10 @@ from __future__ import annotations
 import base64
 import binascii
 import collections
-import io
 import json
 import secrets
 import tempfile
 import webbrowser
-import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, BoundedSemaphore
 from importlib.resources import files
@@ -17,7 +15,8 @@ from pathlib import Path
 from .contracts import Invalid, parse_json, sha
 from .bundle import compute, materialize_sample
 from .report import CSS
-from . import docket_studio
+from . import docket_studio, routing_studio, routing_io
+from .studio_package import zipped
 
 BODY_LIMIT = 12 * 1024 * 1024
 FILE_LIMIT = 8 * 1024 * 1024
@@ -39,16 +38,6 @@ async function run(example){results.replaceChildren();statusText.textContent='Ev
 const res=await fetch('evaluate',{method:'POST',headers:{'Content-Type':'application/json','X-Switchproof-Session':'local'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw Error(data.error||'Review failed');statusText.textContent=data.decision.replaceAll('_',' ');const open=document.createElement('a'),zip=document.createElement('a');open.href=data.prefix+'report.html';open.textContent='Read the decision';zip.href=data.prefix+'packet.zip';zip.textContent='Save the complete packet';zip.download='switchproof-decision.zip';results.append(open,' · ',zip);open.focus()}catch(e){statusText.textContent=e.message}finally{$('#run').disabled=$('#example').disabled=false}}
 $('#example').onclick=()=>run(true);$('#run').onclick=()=>run(false);
 </script></html>"""
-
-
-def zipped(files):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for k, v in sorted(files.items()):
-            i = zipfile.ZipInfo(k, (2020, 1, 1, 0, 0, 0))
-            i.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(i, v)
-    return buf.getvalue()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -89,6 +78,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = self.route()
         if route is None:
+            return
+        if route == "routing/":
+            self.send(200, routing_studio.html(), "text/html; charset=utf-8")
+            return
+        if route == "routing/reference-inputs.zip":
+            self.send(
+                200,
+                routing_studio.starter(),
+                "application/zip",
+                'attachment; filename="routing-reference-inputs.zip"',
+            )
+            return
+        if route.startswith("routing-packets/"):
+            self.routing_get(route)
             return
         if route == "reader/":
             self.send(200, docket_studio.reader_html(), "text/html; charset=utf-8")
@@ -189,11 +192,86 @@ class Handler(BaseHTTPRequestHandler):
             ).encode(),
         )
 
+    def routing_get(self, route):
+        parts = route.split("/")
+        with self.server.packet_lock:
+            files = (
+                self.server.routing_packets.get(parts[1]) if len(parts) == 3 else None
+            )
+        if files is None or parts[2] not in files:
+            self.send(404, b'{"error":"Review expired. Reopen the study."}')
+            return
+        name = parts[2]
+        kinds = {
+            ".html": "text/html; charset=utf-8",
+            ".zip": "application/zip",
+            ".csv": "text/csv; charset=utf-8",
+            ".json": "application/json",
+            ".txt": "text/plain; charset=utf-8",
+        }
+        download = (
+            'attachment; filename="' + name + '"'
+            if name.endswith((".zip", ".csv"))
+            else None
+        )
+        self.send(200, files[name], kinds[Path(name).suffix], download)
+
+    def routing_post(self, route, req):
+        if route in ("routing/freeze", "routing/resume"):
+            lock = (
+                routing_io.browser_prep
+                if route == "routing/freeze"
+                else routing_io.browser_resume
+            )(req)
+            o = parse_json(lock)
+            self.send(
+                200,
+                json.dumps(
+                    {
+                        "lock": lock.decode(),
+                        "pin": sha(lock),
+                        "attempts": o["tally"]["attempts"],
+                    }
+                ).encode(),
+            )
+            return
+        if route == "routing/example":
+            if not isinstance(req, dict) or set(req) != {"scenario"}:
+                raise Invalid("choose one reference rehearsal")
+            doc, shared, private = routing_io.scenario(req["scenario"])
+        else:
+            doc, shared, private = routing_io.browser_assess(req)
+        key = sha(shared["decision.json"])[:24]
+        data = shared | private | {"shareable-brief.zip": zipped(shared)}
+        with self.server.packet_lock:
+            self.server.routing_packets[key] = data
+            self.server.routing_packets.move_to_end(key)
+            while len(self.server.routing_packets) > 3:
+                self.server.routing_packets.popitem(last=False)
+        self.send(
+            200,
+            json.dumps(
+                {
+                    "prefix": "../routing-packets/" + key + "/",
+                    "decision": doc["decision"],
+                    "origin": doc["evidence_origin"] + " · local review only",
+                    "brief_pin": sha(data["shareable-brief.zip"]),
+                }
+            ).encode(),
+        )
+
     def do_POST(self):
         route = self.route()
         if route is None:
             return
-        if route not in ("evaluate", "reader/evaluate"):
+        if route not in (
+            "evaluate",
+            "reader/evaluate",
+            "routing/example",
+            "routing/freeze",
+            "routing/assess",
+            "routing/resume",
+        ):
             self.send(404, b"{}")
             return
         origin = self.headers.get("Origin")
@@ -212,6 +290,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < count <= BODY_LIMIT:
                 raise Invalid("request is empty or exceeds the Studio upload limit")
             req = parse_json(self.rfile.read(count))
+            if route.startswith("routing/"):
+                self.routing_post(route, req)
+                return
             if route == "reader/evaluate":
                 self.docket_post(req)
                 return
@@ -266,6 +347,7 @@ def create_server():
     srv.prefix = "/" + secrets.token_urlsafe(24) + "/"
     srv.packets = collections.OrderedDict()
     srv.dockets = collections.OrderedDict()
+    srv.routing_packets = collections.OrderedDict()
     srv.packet_lock = Lock()
     srv.eval_slots = BoundedSemaphore(1)
     return srv
@@ -273,7 +355,7 @@ def create_server():
 
 def serve():
     with create_server() as srv:
-        url = "http://" + srv.host + srv.prefix + "reader/"
+        url = "http://" + srv.host + srv.prefix + "routing/"
         print("Local Studio (Ctrl+C to stop):", url, flush=True)
         webbrowser.open(url)
         try:

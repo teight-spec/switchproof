@@ -1,0 +1,39 @@
+{
+  "boundary": "Actual BANKING77-trained predictions. Staffing, dates, support desk assignment and missingness are fictional; not live tickets, model latency or market evidence.",
+  "derived_expanded_sha256": {
+    "audits": "671a4b6577b8ca6b79bd47819beafc01c893878861f4ed9027706de25157be8b",
+    "candidate": "7a0d425d434376ca370ecec55adbf5268cdb6c703c5a31c97574bb3ed35ae8d6",
+    "incumbent": "8b21df9601436d58ebf33407f3278c380e6c7c7857bdf96e4efeaea7b8018597",
+    "intake-schedule": "e594517dcf53d6450153a7f855dd0e89ebe68f02d573fa7527097f14d3d71488",
+    "partial-audits": "16cdacf8da4d6695c2adf74bc03d4d0925498c2f9a3f1db1bf029ab9d40f4896",
+    "policy.json": "9d967d7e99d3c1297fe721d9771e857bd44fca8725396e2cf396fa5589d4003c",
+    "sanitized-export": "02423baf3e2f4bb184b037cbfa17ebe8ba5fdfe87dc2ca756c5daf82398125d0",
+    "staffing-constrained.csv": "488ac6fb3fb731cc365163fe0f51e945e9b6a73f98ab5e215cc93c8e994a7812",
+    "staffing-normal.csv": "e95759989a4113eec32d4163698551422a73d349c5bf0f6c36a42896d86bfa65",
+    "taxonomy.json": "ac1ff054ef818f1c6ef3c4bd476f6d82f6477fa4d30319ed4ff97a2329d1f005",
+    "tickets": "f09402ddb050b77446bc05c0fcaf055be46e4e2bbd502a3f343c08c9611268df"
+  },
+  "scope": {
+    "mapped_intents": 48,
+    "partial_audits": 1438,
+    "test": {
+      "chosen_before_checks": 1920,
+      "contact_pattern_filter": 0,
+      "duplicates": 22,
+      "retained": 1898
+    },
+    "timely_audits": 1898,
+    "train": {
+      "chosen_before_checks": 6091,
+      "contact_pattern_filter": 0,
+      "duplicates": 21,
+      "retained": 6070
+    }
+  },
+  "upstream_commit": "57ec275d8078af65b7731c2a98be812d844a6d6b",
+  "upstream_files_sha256": {
+    "categories.json": "53261da888122daf2d120d925458631d9619e15d82e56052e7a42e535ce32b63",
+    "test.csv": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d",
+    "train.csv": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b"
+  }
+}

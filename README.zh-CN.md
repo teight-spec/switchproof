@@ -1,26 +1,27 @@
-# Switchproof 2.0：模型发布档案
+# Switchproof 3.0：工单路由切换评审
 
-新版不是给新模型再打一遍分，而是解决**发布负责人凭什么敢打开下一阶段流量**。先冻结版本、门槛和观察窗口；同一批请求先记录服务结果，标签晚到后再结算。缺失结果不会从分母里消失，观察完成也不等于已经批准上线。
+**换工单路由之前，用同一批旧工单回放两个方案：哪里会错分，哪组哪一班会缺人审时间，再决定要不要试跑。**
 
-[下载单文件应用](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz)，有 Python 3.10 以上即可，不用安装第三方库。
+[下载单文件应用](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz)，用 Python 3.10 以上运行，不用注册、联网或装第三方库：
 
 ```sh
 python3 switchproof.pyz studio
 ```
 
-Windows 使用 `py -3 switchproof.pyz studio`。在本机浏览器选干净或故障回放，也可以导入团队的档案 ZIP，用独立保存的首尾摘要核验。想直接看报告就[下载双语回放决策包](https://github.com/teight-spec/switchproof/releases/latest/download/shadow-replays.zip)，解压打开 `adverse/review.zh.html`，不需要 Python。
+Windows 用 `py -3 switchproof.pyz studio`。点 **Open staffing case**，再点 **中文结论**。不想运行程序也可[下载中文报告包](https://github.com/teight-spec/switchproof/releases/latest/download/routing-reviews.zip)，解压打开 `constrained/review.zh.html`。
 
-### 为什么这次不能放行？
+### 减少人审，为什么还是不能切？
 
-真实训练的意图之外的第二个任务：匿名手写数字分类，两个回放共用 1,797 条 UCI 测试数组。第一窗 15 项全部通过；故障回放第二窗的 839 次尝试中，人为注入了 158 次超时，实际用于判定的区间是每百次 **11.34–26.33**，超过事先规定的 **8**。560 条标签按时到达、168 条迟到、111 条没有提供。错判和成本尚不能断言；超时门槛已经明确失败。因此软件拒绝接受试跑，建议留在原版本。干净回放可以记录试跑接受，但没有真实上线行为。
+两套模型在 1,898 条公开基准数据上真的跑了预测。总人审从 **275 降到 172**，自动错分却从 **19 增到 27**。在紧张班表下，峰值班的专员组仍需 **68 分钟**、只排了 **60 分钟**，不能拿别班的空闲抵。报告建议先给这一班补 **8 分钟**，或改政策后重新验证。还有一个留了 460 条未知标签的回放，系统只请求审定，不把未知工单当成预测正确。
 
-实际用 UCI 数据跑了分类器。时钟、响应时间、超时、晚到标签和列遮挡是明确标注的模拟条件；13 位测试书写者之间的差异不能用这些数组单独验证。 [复现实验和数据限制](studies/optdigits/README.md)
+时间、排班和缺失标签条件是回放设定，不是企业真实营运、成本节约或采用验证。
 
-### 上手路径
+### 用自己的工单
 
-- **采集**：从真实请求名册和两侧结果表配对。没有回执就标记缺失，不伪造耗时。
-- **放行判断**：过时标签不纳入及时真值；按未知真值的上下界，检查每窗错误、人工容量、成本、未及时返回及标签覆盖。
-- **回执**：冻结版本、阈值和时间窗口，后续操作只追加。回执不可替代真实身份、数据采集完整性或部署系统，程序不会执行回滚。
-- **原版兼容**：点 **One-off comparison** 回到旧流程；[原版中文帮助](docs/ONE-OFF.zh-CN.md)。旧报告不能补造当年没有记录的请求。
+适合**能分别导出现用和候选路由**的客服运营与 ML 团队。只用脱敏名册、两侧结果、人工时段表和独立审定；不是整份 Zendesk 导出，当前 Group 也不是真值。先冻结文件和门槛，后开审定。可以恢复原锁、分批合并审定，报告只分享汇总，匿名工单工作单另留在团队内。
 
-[输入和操作](docs/DOCKET-INPUTS.md) · [方法](docs/SHADOW-METHOD.md) · [验收证据](docs/DOCKET-VALIDATION.md) · [English](README.md)
+通过仅表示可以提交小流量试跑评审。审批、流量和回滚仍在你原来的变更流程里。
+
+[导入和操作](docs/ROUTING-INPUTS.md) · [选题依据和采用试点](docs/ROUTING-PRODUCT.md) · [复现实验](studies/banking-routing/README.md) · [English](README.md)
+
+原 [1.0 单次比较](docs/ONE-OFF.zh-CN.md)、[2.0 影子档案](docs/DOCKET-README.zh-CN.md) 保留。

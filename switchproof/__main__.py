@@ -7,7 +7,7 @@ from . import __version__
 from .bundle import compute, materialize_sample, save_new, verify
 from .contracts import Invalid
 from .sealing import freeze, confirm
-from . import docket_cli
+from . import docket_cli, routing_cli
 
 
 class ArgumentParser(argparse.ArgumentParser):
@@ -76,8 +76,11 @@ def main(argv=None):
         help="open a private local browser workspace; no uploads leave this computer",
     )
     docket_cli.register(jobs)
+    routing_cli.register(jobs)
     args = parser.parse_args(argv)
     try:
+        if args.job == "routing":
+            return routing_cli.dispatch(args)
         if args.job == "docket":
             return docket_cli.dispatch(args)
         if args.job == "studio":

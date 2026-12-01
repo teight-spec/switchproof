@@ -1,75 +1,75 @@
-# Switchproof 2.0 · Release docket
+# Switchproof 3.0 · Ticket routing review
 
-[简体中文](README.zh-CN.md) · [Operator guide](docs/DOCKET-INPUTS.md) · [Method](docs/SHADOW-METHOD.md) · [Validation record](docs/DOCKET-VALIDATION.md)
+**Before replacing a ticket router, replay both policies on the same past
+tickets. See the wrong routes and the exact team and shift that would run
+out of review time.**
 
-**Should a team let this classifier handle real requests?** Keep a reviewable record
-from frozen routing policy through fixed paired shadow windows to one manual decision.
-Count the missing responses before looking at labels. Refuse to declare victory
-on complete cases alone. Do not move the model threshold after seeing a holdout.
+[中文说明](README.zh-CN.md) · [Use your own exports](docs/ROUTING-INPUTS.md) ·
+[Study and raw reproduction](studies/banking-routing/README.md)
 
-### Run locally
+## A better overall number is not a passing shift
+
+In a replay of **1,898** benchmark tickets, the proposed policy sends **172**
+tickets to a human rather than **275**, while known automatic misroutes
+rise from **19** to **27**. Under a constrained staffing plan, the peak
+specialist desk would still need **68 minutes** and has **60**. Switchproof
+stops the review, names the **8-minute shortfall**, and shows that the
+incumbent is also over capacity. A third replay keeps the same attempts
+but has 460 missing independent labels; it requests adjudication instead of
+assuming these cases are correct.
+
+![The constrained routing review identifies a specific shift blocking a change despite fewer aggregate handoffs.](docs/assets/routing-constraint.png)
+
+The classifiers actually ran on the licensed BANKING77 benchmark.
+Staffing, timestamps, desk assignment, and missingness are fictional
+rehearsal conditions. The example does not measure customer operations,
+time saved, sales, traffic outcomes or ROI.
+
+## Run it with no account
 
 Download [switchproof.pyz](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz).
-Requires Python 3.10+, no package installation, account or API key.
+Requires Python 3.10+, no service, package install or API key.
 
 ```sh
 python3 switchproof.pyz studio
 ```
 
-Windows: `py -3 switchproof.pyz studio`. Checkout: `python3 -m switchproof studio`.
-The Studio opens on 127.0.0.1. Open the adverse or clean rehearsal, or open a docket
-ZIP and provide independently recorded plan and head digests. Use **One-off comparison**
-for v1 workflows. All computation and file inspection run locally.
+Windows: `py -3 switchproof.pyz studio`. Source checkout: `python3 -m switchproof studio`.
+Open the staffing case, or select your own exports. For an installation-free
+look, [download the routing brief](https://github.com/teight-spec/switchproof/releases/latest/download/routing-reviews.zip)
+and open `constrained/review.zh.html` or `constrained/review.html`.
 
-Want to read without Python? Unzip the
-[reference decisions](https://github.com/teight-spec/switchproof/releases/latest/download/shadow-replays.zip).
-Open `adverse/review.html` or `adverse/review.zh.html`.
+## Who should use this?
 
-![Adverse replay on paired attempts, marked replay only, with the service failure that stopped promotion.](docs/assets/docket-adverse.png)
+A support operations owner and a technical owner who can run or export both
+current and proposed policies on **one independent historical attempt roster**.
+The examples and the adapter align minimal ID/UTC/explicit reviewer team exports;
+you supply both policies, your staff constraints, and independent destination
+audits. No full helpdesk export, comments, customer names or requester data.
+Default output is a shareable aggregate brief plus separately downloaded
+internal worklists. A second reviewer can verify just the brief without the
+ticket IDs.
 
-## The workflow
+**Start with a single change ticket.** Compare the two policies on one
+preselected historical slice. Record the staffing and thresholds before
+opening the labels. Have Support Ops verify the limiting desk; send unknowns
+to a separate adjudicator using the blank worksheet. It can be resumed from
+the saved lock and original exports. If all conditions pass, ask the owner
+for a monitored pilot and a separate stop procedure. Switchproof does not
+authorize or schedule either action.
 
-| Stage | What the team brings | What cannot silently disappear |
-|---|---|---|
-| Freeze | Model revisions, owner role, a calibration-only export, guardrails, and fixed UTC windows | The score threshold and outcome cutoffs are bound to a pinned plan. |
-| Capture | One roster of attempts and the two response logs, or an already paired export | A missing receipt stays in the denominator. Status and response time aren't confused. |
-| Close | The exact capture and delayed outcome labels | Unobserved truth contributes explicit lower/upper outcomes, not a favourable point estimate. |
-| Decide | Every planned gate and the accountable role’s next move | One failed window can block the release. Readiness is not a human acceptance or deployment. |
-| Verify | The independently pinned head and original analysis exports | A changed or truncated history is rejected; exact replay checks the arithmetic. |
+If you only need the native classifications or live assignments in your
+helpdesk, use its existing built-in workflow. If you have only one export or
+no way to attest the attempted denominator, don't use this to certify a change.
 
-Use the [operator guide](docs/DOCKET-INPUTS.md) for clipboard-ready CLI commands,
-CSV contracts, and handling another team’s dossier. This is a release decision aid,
-not a model registry, metrics store, classifier training platform or deployment system.
+## Versions, method, and rights
 
-## A result that changes the decision
-
-An actual trained digit comparator ran on 1,797 public UCI test arrays.
-The clean and adverse scenarios share the same first 958 attempts and
-predeclared conditions. The second adverse window of 839 adds deliberately
-simulated service and adjudication failures and a candidate input fault:
-
-- **158** attempts timed out; the group-weighted service interval was
-  **11.34–26.33 per 100** against an **8** per 100 cap.
-- **560** labels were timely, **168** late, and **111** absent. The product
-  leaves the wrong-automatic and cost conclusions unresolved rather than
-  extrapolating from the successful outcomes.
-- The same frozen policy allowed a **limited-canary acceptance record in the
-  clean rehearsal**, and rejected one in the adverse rehearsal. Neither
-  ran a live deployment. Writer dependence and all simulated variables are
-  disclosed in the [study card](studies/optdigits/README.md).
-
-## Compatibility and responsibility
-
-[Version 1 workflows](docs/ONE-OFF.md) remain available and reproduce v1 receipts;
-new shadow history requires original attempts and labels. Digests are not user
-authentication, calibrated labels, or proof of live traffic. To rely on Switchproof
-in a production team, verify the export pipeline, assign a real release owner,
-exercise the rollback process elsewhere, and run a fresh representative study.
+- [V1 one-off comparisons](docs/ONE-OFF.md) and [V2 staged shadow dockets](docs/DOCKET-README.md) remain available.
+- [Why this buyer and workflow](docs/ROUTING-PRODUCT.md) · [Method and validation](docs/ROUTING-VALIDATION.md)
+- [Project rights](RIGHTS.md) · [BANKING77 attribution](switchproof/sample/banking_routing/NOTICE.md)
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/build.py
-python3 scripts/check_docket_cli.py dist/switchproof.pyz
+python3 scripts/check_routing_cli.py dist/switchproof.pyz
 ```
-
-[Design choices and evidence](docs/DOCKET-DESIGN.md) · [Project rights](RIGHTS.md) · [UCI attribution](switchproof/sample/optdigits/NOTICE.md) · [MASSIVE attribution](switchproof/sample/NOTICE.md)

@@ -1,0 +1,122 @@
+# Work through a ticket-routing change
+
+Use this when two policies can independently produce an output on the **same
+old attempts**. If all you have is one current group field, stop: this does
+not create a second model or audited truth.
+
+## Decide ownership before exports
+
+- **Support Operations** names the intended fallback desk, non-overlapping
+  blocks within each desk, spare staffed minutes (after existing work), handling
+  minutes per referral, the allowed destination list, and an acceptable error
+  region. Use numbers the real owner is willing to stand behind.
+- **ML / reporting owner** runs or exports both fixed policies for all attempted
+  tickets; failure rows and missing receipts must not silently disappear.
+  An existing ruleset may export explicit decisions. A scorer exports its fixed
+  version, route label and finite [0,1] ranking score; set that arm's already
+  chosen threshold in the policy.
+- **Independent adjudicator** confirms the correct route separately from
+  either policy. The current group in the helpdesk can be wrong or the
+  result of a transfer, not an oracle. Keep the worksheet and any source system
+  permissions inside the team; don't include customer content.
+
+## First run
+
+Download `switchproof.pyz` and run `python3 switchproof.pyz studio` (Windows:
+`py -3 switchproof.pyz studio`). **Open staffing case** then **Read the decision**
+opens the built-in read-only rehearsal in two activations. For your data:
+
+1. Download the working files as templates. Choose four minimal CSVs (attempts,
+   incumbent, candidate and staffing). Open the policy details to set your real
+   model/version names, allowed destinations, thresholds and gates.
+2. **Freeze these inputs.** Download the lock and independently record its
+   SHA-256 in your actual change ticket. Neither the tool nor this activity
+   proves that people had not already opened the labels. Do not tune on them.
+3. Choose zero to eight audited destination sheets and assess. With no labels
+   you can inspect staffing and download a blank, blind worklist; missing truth
+   is not correct truth. Reopening with more audited data uses the same pinned
+   inputs. Keep earlier sheets selected when adding a returned worklist. Blank
+   rows never erase known labels. Identical statements across files are allowed;
+   nonempty conflicts require an owner decision outside the tool.
+4. Share **only the shareable brief ZIP** and its independently recorded digest.
+   Keep the worksheet and confirmed new error IDs internal. The capacity
+   decision on the case report is a concrete handoff, not a deployment. Outside
+   Switchproof, write the owner/time cap/abort action in the change ticket.
+
+If the app is closed, keep the lock, pin and three unchanged source exports.
+Restore the three files in the first section and open **Resume a saved decision**.
+No need to find the original staff sheet: its normalized figures and checksum
+were already frozen. The CLI is equivalent and can replay exact output bytes.
+
+## CSV contract (UTF-8, optional gzip)
+
+These are **exact columns**, also in the downloadable input pack. Most fields
+are short opaque codes, not free text. No customer, text, ticket subject, account,
+requester or user columns accepted. Protect even pseudonymous IDs.
+
+| Export | Header | Purpose |
+|---|---|---|
+| Attempt roster | `ticket_id,group_id,block,review_team` | One row per attempted ticket. Related tickets share an independently sampled group. Team is the declared human fallback, not true destination. |
+| Existing or proposed model/rules, action | `ticket_id,model_version,decision,route` | Decision: `auto` (allowed route required), `review` or `error` (route blank). |
+| Either output, score | `ticket_id,model_version,label,score` | A label from your allowed list and finite [0,1] score. At the frozen threshold or above acts automatically; otherwise goes to review. Scores need not be probabilities. |
+| Staffing | `block,review_team,available_minutes,minutes_per_review` | One row per staffed desk/block. Nonnegative integer spare minutes; positive integer handling minutes. |
+| Independent label | `ticket_id,audited_route` | Only outcomes endorsed by the agreed audit procedure. Blank/absent remains unresolved. |
+
+Duplicate ticket IDs in one file, foreign IDs, unsupported routes and mismatched
+versions fail closed. Missing outputs are explicit **no receipts**, errors are
+**declared errors**, and both revert to the modeled human desk without inventing
+timings. Limits: 100k rows or 32 MiB expanded per CSV; up to 12 teams, 480
+staffing rows, eight audit files. Studio has a combined 7 MiB input limit.
+Counts in reports are for this roster, not a real service's throughput.
+
+### Narrow vendor projection
+
+[Zendesk CSV export reference](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-ticket-user-or-organization-data-from-your-account)
+describes `ID`, account-local `Created at`, current `Group`, and private
+columns. Do **not** import a full export or infer correct group. Export a
+**pseudonymous** two-field `ID,Created at` projection for a single fallback
+team, or add the operator-assigned third header `Review team` for concurrent
+teams. Convert dates to UTC `YYYY-MM-DDTHH:MM:SSZ` before adaptation; the tool
+never guesses account time zones or ambiguous daylight offsets. Match those
+same IDs across all outputs.
+
+Supply slots in `block,review_team,start_utc,end_utc` with half-open times. Slots
+may overlap **across** different teams. No overlapping slots or reused block
+names **within** one team, because that would pool staffing across shifts.
+Adaptation defaults to one group per ticket; check the grouping against your
+sampling frame and coalesce related attempts *before* freezing.
+
+## Complete offline CLI example
+
+Run from an empty directory using source (`python3 -m switchproof`) or the
+same commands with `python3 switchproof.pyz`. This example uses simulated
+staff availability, actual reference predictions and audited class labels.
+
+```sh
+python3 -m switchproof routing inputs --out exports
+python3 -m switchproof routing adapt --export exports/sanitized-export.csv \
+  --schedule exports/intake-schedule.csv --out adapted
+PIN=$(python3 -m switchproof routing prepare --policy exports/policy.json \
+  --staffing exports/staffing-constrained.csv --tickets adapted/tickets.csv \
+  --incumbent exports/incumbent.csv.gz --candidate exports/candidate.csv.gz \
+  --out routing.lock.json) || exit 1
+python3 -m switchproof routing assess --lock routing.lock.json --expect "$PIN" \
+  --tickets adapted/tickets.csv --incumbent exports/incumbent.csv.gz \
+  --candidate exports/candidate.csv.gz --audit exports/audits.csv.gz --out packet
+python3 -m switchproof routing check-brief packet/shareable-brief.zip
+```
+
+Repeat `--audit existing.csv --audit newly-completed.csv` to merge eight or
+fewer files. Review output marks an explicit rehearsal when bundled inputs match
+the provenance. On real declared historical inputs, `--ci` uses exit 0 only for
+**PILOT_REVIEW** (evidence eligibility, not approval), 2 for a stop and 3 when
+unresolved. Rehearsals always return 3 under `--ci`, including the built-in
+passing one. Input/usage errors exit 1.
+
+To verify just the ZIP without raw source IDs, pass `--expect <ZIP-SHA-256>`
+using an independently held digest. Without that pin, only internal bundle
+integrity is checked. `routing verify` takes the same original frozen exports,
+audit files and lock as `assess`, and `--packet` instead of `--out`. Append
+`--share-only` to verify an extracted report without requiring private
+worksheets; this does not circumvent the need for original inputs during replay.
+No checksums are signatures or legal sign-offs.
