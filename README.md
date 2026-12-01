@@ -1,81 +1,75 @@
-# Switchproof
+# Switchproof 2.0 · Release docket
 
-[中文说明](README.zh-CN.md) · [Method and limits](docs/METHOD.md) · [Bring your own predictions](docs/INPUTS.md)
+[简体中文](README.zh-CN.md) · [Operator guide](docs/DOCKET-INPUTS.md) · [Method](docs/SHADOW-METHOD.md) · [Validation record](docs/DOCKET-VALIDATION.md)
 
-**Should you replace the classifier you already use?** Give Switchproof paired predictions, the cost of a wrong automatic action, and your team's review capacity. It returns a plain-language decision with uncertainty, the cases that changed, and a next step. It will say **“not enough evidence”** even when the challenger has better accuracy.
+**Should a team let this classifier handle real requests?** Keep a reviewable record
+from frozen routing policy through fixed paired shadow windows to one manual decision.
+Count the missing responses before looking at labels. Refuse to declare victory
+on complete cases alone. Do not move the model threshold after seeing a holdout.
 
-Runs offline. No API key, package install, browser extension, service account, or training GPU. This is one release decision for a selective classifier, not a model host, agent, or experiment-tracking platform.
+### Run locally
 
-## Open it
-
-Download **[switchproof.pyz](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz)**, then:
+Download [switchproof.pyz](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz).
+Requires Python 3.10+, no package installation, account or API key.
 
 ```sh
 python3 switchproof.pyz studio
 ```
 
-On Windows use `py -3 switchproof.pyz studio`. Requires Python 3.10 or later. The Studio opens in your browser on **127.0.0.1**, not a public website. Choose **Open the measured study**, or import a CSV and edit its policy. **Read the decision** opens the operating brief; **Save the complete packet** downloads the report, Chinese summary, changed cases, machine-readable verdict, and integrity manifest. Recipients need only a browser to read the extracted reports. Stop the Studio with Ctrl+C.
+Windows: `py -3 switchproof.pyz studio`. Checkout: `python3 -m switchproof studio`.
+The Studio opens on 127.0.0.1. Open the adverse or clean rehearsal, or open a docket
+ZIP and provide independently recorded plan and head digests. Use **One-off comparison**
+for v1 workflows. All computation and file inspection run locally.
 
-Working from the repository? `python3 -m switchproof studio` is the same app. No pip install. All code, example inputs and data notices ship in the single-file release.
+Want to read without Python? Unzip the
+[reference decisions](https://github.com/teight-spec/switchproof/releases/latest/download/shadow-replays.zip).
+Open `adverse/review.html` or `adverse/review.zh.html`.
 
-![Decision brief: eight of twelve predeclared launch conditions cleared on 2,605 independent groups.](docs/assets/decision.png)
+![Adverse replay on paired attempts, marked replay only, with the service failure that stopped promotion.](docs/assets/docket-adverse.png)
 
-## A real decision, not a showcase win
+## The workflow
 
-Two locally trained intent classifiers were compared on three locales in Amazon's licensed MASSIVE 1.0 dataset. The policy was committed **before scoring the evaluation set**. Translations share a source-group ID and are not counted as independent. Neither classifier uses a pretrained model or paid service.
+| Stage | What the team brings | What cannot silently disappear |
+|---|---|---|
+| Freeze | Model revisions, owner role, a calibration-only export, guardrails, and fixed UTC windows | The score threshold and outcome cutoffs are bound to a pinned plan. |
+| Capture | One roster of attempts and the two response logs, or an already paired export | A missing receipt stays in the denominator. Status and response time aren't confused. |
+| Close | The exact capture and delayed outcome labels | Unobserved truth contributes explicit lower/upper outcomes, not a favourable point estimate. |
+| Decide | Every planned gate and the accountable role’s next move | One failed window can block the release. Readiness is not a human acceptance or deployment. |
+| Verify | The independently pinned head and original analysis exports | A changed or truncated history is rejected; exact replay checks the arithmetic. |
 
-| Locked evaluation: 2,605 source groups / 7,815 rows | Incumbent | Challenger |
-|---|---:|---:|
-| Raw row accuracy without any hand-offs | 78.61% | 80.55% |
-| Sent to human review / 100 | 53.49 | 31.08 |
-| Wrong automatic actions / 100 | 1.41 | 4.11 |
-| Estimated cost / 100 under the example policy | 61.93 | 55.73 |
+Use the [operator guide](docs/DOCKET-INPUTS.md) for clipboard-ready CLI commands,
+CSV contracts, and handling another team’s dossier. This is a release decision aid,
+not a model registry, metrics store, classifier training platform or deployment system.
 
-**Decision: more evidence, not a release.** The point estimate saves 6.21 illustrative cost units per 100 cases. The simultaneous paired cost-difference interval is **−18.47 to +6.05**, crossing the predeclared limit of **+3**. If a wrong route costs 12 instead of 6 units, the same operating point is estimated to cost **9.99 more** per 100. There is no assertion of real money saved or live production quality. [Reproduce the training → predictions → receipt](studies/massive/README.md).
+## A result that changes the decision
 
-## Use it on a release
+An actual trained digit comparator ran on 1,797 public UCI test arrays.
+The clean and adverse scenarios share the same first 958 attempts and
+predeclared conditions. The second adverse window of 839 adds deliberately
+simulated service and adjudication failures and a candidate input fault:
 
-1. **Before evaluating**, decide on a review/error budget, protected populations, grouping unit, and independent calibration and evaluation splits. Freeze these with the policy.
-2. Feed predictions from both models on the same labelled cases. Scores only need to rank confidence within a model. The incumbent's operating threshold stays fixed.
-3. Switchproof selects a candidate threshold on calibration. The locked evaluation gives one of **CANARY** (small monitored trial), **HOLD** (a clear breach or no viable operating point), or **MORE_EVIDENCE** (including thin or missing populations).
-4. Open `report.html` or `decision.zh.html`. Inspect errors and reversals in `changes.csv`. Changing the report's volume/cost calculator never rewrites the decision.
+- **158** attempts timed out; the group-weighted service interval was
+  **11.34–26.33 per 100** against an **8** per 100 cap.
+- **560** labels were timely, **168** late, and **111** absent. The product
+  leaves the wrong-automatic and cost conclusions unresolved rather than
+  extrapolating from the successful outcomes.
+- The same frozen policy allowed a **limited-canary acceptance record in the
+  clean rehearsal**, and rejected one in the adverse rehearsal. Neither
+  ran a live deployment. Writer dependence and all simulated variables are
+  disclosed in the [study card](studies/optdigits/README.md).
 
-```sh
-# Export a working input pair; replace these with your team's labelled predictions.
-python3 -m switchproof init my-study
-python3 -m switchproof run --policy my-study/policy.json --data my-study/paired.csv.gz --out release-042
-python3 -m switchproof verify release-042 --policy my-study/policy.json --data my-study/paired.csv.gz
-```
+## Compatibility and responsibility
 
-`--ci` on `run` or `example` maps CANARY to exit 0, HOLD to 2, and MORE_EVIDENCE to 3. Input, file, or command usage errors exit 1. Redirected CLI output is UTF-8 across operating systems. Normal runs write the verdict and exit 0 on successful computation. Output must be a new directory. If “more evidence” is an acceptable *tool* outcome in your CI, omit `--ci`.
-
-### Freeze the call before anyone opens the holdout
-
-For a consequential release, use different input files. A lock made from calibration-only rows contains the predeclared costs, operating point and fingerprints of source groups, but no evaluation records. Save its 64-character digest in your release record **before** opening the holdout. Supply that independently recorded value below (do not regenerate it after the fact).
-
-```sh
-python3 -m switchproof init two-phase --split
-python3 -m switchproof lock --policy two-phase/policy.json --data two-phase/calibration.csv --out release.lock
-python3 -m switchproof confirm --lock release.lock --expect RECORDED_SHA256 --data two-phase/evaluation.csv --out confirmed
-python3 -m switchproof verify confirmed --lock release.lock --expect RECORDED_SHA256 --data two-phase/evaluation.csv
-```
-
-Changing the policy or threshold, supplying calibration rows, or reusing a source group blocks the confirm step. The report traces new automatic errors to a specific paired case and shows the prior route, new route, confidence on each side, and the actual label. The review CSV includes scores and per-case cost delta.
-
-## What it guarantees, and what it doesn't
-
-* Paired costs, explicit uncertainty, predeclared slice gates, distinct calibration/evaluation groups and a case-level change ledger. Rare or missing protected groups cannot become a silent pass.
-* Reproducible, verifiable offline artifacts. Hash verification is not a signature. A malicious party able to change every file can regenerate the manifest; replay from trusted inputs or compare against an independently recorded digest.
-* It cannot decide whether labels are representative, customers will tolerate an error, a human reviewer succeeds, or incoming traffic looks like the dataset. A repeated look at the same holdout is not a fresh release test.
-* No raw text is required. Runtime inputs stay on your computer; shared reports still contain labels and opaque IDs. Do **not** put sensitive information in those fields.
-
-## For contributors
+[Version 1 workflows](docs/ONE-OFF.md) remain available and reproduce v1 receipts;
+new shadow history requires original attempts and labels. Digests are not user
+authentication, calibrated labels, or proof of live traffic. To rely on Switchproof
+in a production team, verify the export pipeline, assign a real release owner,
+exercise the rollback process elsewhere, and run a fresh representative study.
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/build.py
-python3 dist/switchproof.pyz example --out evidence
-python3 scripts/check_reference.py evidence
+python3 scripts/check_docket_cli.py dist/switchproof.pyz
 ```
 
-[Product choices](docs/DESIGN.md) · [Study card and citations](studies/massive/README.md) · [Project rights](RIGHTS.md) · [Data license and attribution](switchproof/sample/NOTICE.md)
+[Design choices and evidence](docs/DOCKET-DESIGN.md) · [Project rights](RIGHTS.md) · [UCI attribution](switchproof/sample/optdigits/NOTICE.md) · [MASSIVE attribution](switchproof/sample/NOTICE.md)

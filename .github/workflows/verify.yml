@@ -26,6 +26,7 @@ jobs:
       - run: python dist/switchproof.pyz verify packet --policy switchproof/sample/policy.json --data switchproof/sample/paired.csv.gz
       - run: python scripts/check_reference.py packet
       - run: python scripts/check_sealed_cli.py dist/switchproof.pyz
+      - run: python scripts/check_docket_cli.py dist/switchproof.pyz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
         with:

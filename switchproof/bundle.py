@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 from importlib.resources import files as resources
-from . import __version__
+from . import V1_RECEIPT_VERSION as __version__
 from .contracts import (
     Invalid,
     dump,

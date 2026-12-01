@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -10,7 +11,13 @@ from pathlib import Path
 def check(packet):
     r = json.loads((packet / "decision.json").read_text(encoding="utf-8"))
     expected = "0fc1a45f06e433918d1c3850df56b91885fa5beb4f886253ad1bedd027ff21ae"
+    # Independently downloaded from the immutable v1.0.0 publication.
+    original = "7337b62146f85d711c19a8f23b718053fbce0d5130c474ea10e91f9456d0795d"
     condition = {
+        "v1.0.0 manifest byte compatibility": hashlib.sha256(
+            (packet / "manifest.json").read_bytes()
+        ).hexdigest()
+        == original,
         "paired input checksum": r["input_sha256"]["expanded_csv"] == expected,
         "locked eval groups": r["split_counts"]["evaluation"]
         == {"groups": 2605, "rows": 7815},

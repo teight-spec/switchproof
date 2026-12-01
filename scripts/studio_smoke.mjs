@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const repo=fileURLToPath(new URL('../',import.meta.url));
@@ -48,7 +48,55 @@ try{
  await rpc('DOM.setFileInputFiles',{nodeId:input.nodeId,files:[path.join(repo,'switchproof/sample/paired.csv.gz')]});
  await js("document.querySelector('#run').click()");await waitFor(()=>js("document.querySelector('#status').innerText==='MORE EVIDENCE'"));
  assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true);
- assert.deepEqual(exceptions,[]);assert.deepEqual(external,[]);console.log('PASS: actual browser, sample and own-file flows, cost reversal, Chinese report, mobile/desktop, no external requests or JS exceptions.');
+ // Run the complete 2.0 read-only decision flow using a genuine browser.
+ const e2e=path.join(temp,'licensed-replay');
+ execFileSync(python,['-m','switchproof','docket','example','--scenario','adverse','--out',e2e],{cwd:repo});
+ const pins=JSON.parse(await fs.readFile(path.join(e2e,'pins.json'),'utf8'));
+ const rootAddr=addr+'reader/';
+ const key=async code=>{
+  const num=code==='Tab'?9:code==='Space'?32:13;
+  const native=process.platform==='darwin'?(code==='Tab'?48:code==='Space'?49:36):num;
+  const key=code==='Space'?' ':code;
+  const common={key,code,windowsVirtualKeyCode:num,nativeVirtualKeyCode:native};
+  const text=code==='Tab'?'':code==='Space'?' ':'\r';
+  await rpc('Input.dispatchKeyEvent',{type:'keyDown',...common,text,unmodifiedText:text});
+  await rpc('Input.dispatchKeyEvent',{type:'keyUp',...common});
+ };
+ await viewport(1152,900);await rpc('Page.navigate',{url:rootAddr});
+ await waitFor(()=>js("!!document.querySelector('#open-adverse')"));
+ await shot('docket-reader.png');
+ await key('Tab');assert.equal(await js('document.activeElement.classList.contains("skip")'),true,'first keyboard focus is a skip link');
+ await key('Enter');await waitFor(()=>js("location.hash==='#main'"));
+ await key('Tab');assert.equal(await js('document.activeElement.id'),'open-adverse');
+ await key('Space');
+ try {await waitFor(()=>js("document.querySelector('#result-status').innerText.startsWith('HOLD')"),6000)} catch(err) {
+    throw Error("keyboard replay failed: "+JSON.stringify(await js("[document.activeElement.id,document.querySelector('#result-status').textContent]"))+" · "+exceptions.join(", "))
+ }
+ assert.equal(await js("document.activeElement.textContent"),"Read decision");
+ await key('Enter');await waitFor(()=>js("document.querySelector('h1').innerText==='Do not promote.'"));
+ assert.match(await js("document.querySelector('#move p').innerText"),/11.34.+26.33.+8.00/);
+ assert.match(await js("document.body.innerText"),/168 late; 111 not supplied/);
+ await shot('docket-adverse.png');
+ await viewport(390,830);assert.equal(await js("document.documentElement.scrollWidth<=window.innerWidth"),true,'docket mobile document width');
+ await shot('docket-mobile.png');
+ await js("document.querySelector('a[href=review-zh]').click()");
+ await waitFor(()=>js("document.documentElement.lang==='zh-CN'"));
+ assert.match(await js("document.querySelector('h1').innerText"),/不要推广/);
+ await rpc('Page.navigate',{url:rootAddr});await waitFor(()=>js("!!document.querySelector('#docket-file')"));
+ const folder=await rpc('DOM.getDocument'), picker=await rpc('DOM.querySelector',{nodeId:folder.root.nodeId,selector:'#docket-file'});
+ await rpc('DOM.setFileInputFiles',{nodeId:picker.nodeId,files:[path.join(e2e,'docket.zip')]});
+ await js("document.querySelector('#anchor').value="+JSON.stringify(pins.anchor)+";document.querySelector('#head').value='0'.repeat(64);document.querySelector('#open-docket').click();");
+ await waitFor(()=>js("document.querySelector('#result-status').innerText.includes('head differs')"));
+ await js("document.querySelector('#head').value="+JSON.stringify(pins.head)+";document.querySelector('#open-docket').focus();");
+ await key('Space');await waitFor(()=>js("document.querySelector('#result-status').innerText.includes('matched recorded history')"));
+ await key('Enter');await waitFor(()=>js("document.querySelector('#proof')?.innerText.includes('Arithmetic was not replayed')"));
+ await rpc('Page.navigate',{url:rootAddr});await waitFor(()=>js("!!document.querySelector('#open-clean')"));
+ await js("document.querySelector('#open-clean').focus()");await key('Space');
+ await waitFor(()=>js("document.querySelector('#result-status').innerText.includes('READY FOR CANARY')"));
+ await key('Enter');await waitFor(()=>js("document.querySelector('h1').innerText.includes('Ready for a limited canary.')"));
+ assert.match(await js("document.querySelector('#move').innerText"),/no authority.+real system|not identity proof/);
+ await viewport(1152,900);await shot('docket-clean.png');
+ assert.deepEqual(exceptions,[]);assert.deepEqual(external,[]);console.log('PASS: source Studio workflows, actual roster dossier import, bad pin, evidence-only replay, keyboard and focus, en/zh and responsive sizing; no external requests or JS exceptions.');
 }finally{
  if(socket)socket.close();if(web)web.kill();if(browser)browser.kill();
  await pause(350);await fs.rm(temp,{recursive:true,force:true,maxRetries:6,retryDelay:200});

@@ -17,12 +17,13 @@ from pathlib import Path
 from .contracts import Invalid, parse_json, sha
 from .bundle import compute, materialize_sample
 from .report import CSS
+from . import docket_studio
 
 BODY_LIMIT = 12 * 1024 * 1024
 FILE_LIMIT = 8 * 1024 * 1024
 HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Switchproof · Release studio</title><style>CSS_HERE
 textarea{width:100%;min-height:290px;padding:13px;background:#fafbf6;color:#143935;border:1px solid #a5b7a9;border-radius:7px;font:13px/1.5 ui-monospace,monospace}button,.picker{display:inline-block;background:#18483e;color:#f4fff7;border:1px solid #18483e;border-radius:9px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}.picker input{max-width:100%;color:inherit}.hero button{background:var(--aqua);color:var(--ink);border:0}.actions{margin:15px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}button:disabled{opacity:.6;cursor:wait}textarea:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #a46526;outline-offset:3px}.sr:focus{position:static}.box{min-width:0}.hero-aside small{margin-top:5px}.picker{display:block;border:1px dashed #709182;color:var(--ink);background:#edf2e8;padding:20px}.picker{position:relative;text-align:center;min-height:134px;display:grid;place-content:center;gap:5px;cursor:pointer}.picker:focus-within,.picker.over{outline:3px solid #b87b42;background:#dceee3}.picker strong{font-size:17px}.picker small{color:var(--muted)}.picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.picker .action{display:inline;color:#175f48;font-weight:650;text-decoration:underline;text-underline-offset:3px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}.form-grid label{display:grid;gap:4px;font-size:12px;font-weight:650;color:#425c50}.form-grid label.wide{grid-column:1/-1}.form-grid input{width:100%;min-width:0;padding:8px 9px;border:1px solid #acbba9;background:#fcfdf6;color:var(--ink);border-radius:6px;font:15px system-ui}.hint{margin:6px 0 14px;color:var(--muted);font-size:13px}
-</style><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><span class="meta">Local studio / V1</span></header><main><section class="hero"><div><span class="eyebrow">Model release studio</span><h1>Should we switch?</h1><p>Compare two classifiers on the same cases. Find out what gets better, what gets worse, and whether the evidence clears your launch conditions.</p><button id="example">Open the measured study</button></div><div class="hero-aside"><b>3 locales</b><small>Paired intent classification · MASSIVE 1.0</small><b>0 uploads</b><small>Nothing leaves this computer.</small></div></section>
+</style><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><span class="meta"><a href="reader/">Release docket</a> · one-off studio</span></header><main><section class="hero"><div><span class="eyebrow">Model release studio</span><h1>Should we switch?</h1><p>Compare two classifiers on the same cases. Find out what gets better, what gets worse, and whether the evidence clears your launch conditions.</p><button id="example">Open the measured study</button></div><div class="hero-aside"><b>3 locales</b><small>Paired intent classification · MASSIVE 1.0</small><b>0 uploads</b><small>Nothing leaves this computer.</small></div></section>
 <section class="section"><span class="eyebrow">Your decision</span><h2>Start a release review.</h2><p>Bring paired predictions and a launch policy. Calibration picks a threshold; a separate evaluation decides the gate. Use opaque case and group IDs, not personal information.</p><div class="columns"><div class="box"><h3>1. Choose the evidence</h3><label class="picker" id="drop"><strong id="filename">Drop a predictions file here</strong><span><span class="action">Browse files</span> or drag from your desktop</span><small>CSV or CSV.GZ · up to 8 MiB</small><input id="data" type="file" aria-label="Choose paired predictions CSV or CSV.GZ" accept=".csv,.gz"></label><p class="small"><a href="sample.csv.gz" download="paired.csv.gz">Download the example inputs</a> · <a href="policy.json" download="policy.json">Download the policy</a></p><details><summary>CSV columns and IDs</summary><p>One row per labelled case, two models on the same input. Use <code>calibration</code> or <code>evaluation</code> for the split. Rows from the same independent event share a group ID and cannot cross splits. Scores range from 0 to 1; higher means more confident. Choose score thresholds and protected slices before seeing evaluation results.</p><code>split, case_id, group_id, slice, truth, baseline, baseline_score, challenger, challenger_score</code></details></div><div class="box"><h3>2. Set your launch policy</h3><p class="hint">Set the real operating limits before scoring your holdout.</p><div class="form-grid"><label class="wide">Study name<input id="studyName" maxlength="80"></label><label>Wrong actions / 100<input id="errorLimit" type="number" min="0" max="100" step="any"></label><label>Reviews / 100<input id="reviewLimit" type="number" min="0" max="100" step="any"></label><label>Cost of one mistake<input id="wrongCost" type="number" min="0" step="any"></label><label>Cost of one review<input id="reviewCost" type="number" min="0" step="any"></label><label class="wide">Protected slices (comma-separated)<input id="segments" placeholder="Leave blank for overall only"></label></div><details><summary>Full launch policy · JSON</summary><p class="hint">Model names, incumbent threshold, selection grid, cost tolerance, confidence, and minimum independent groups.</p><label for="policy" class="sr">Full policy JSON</label><textarea id="policy" spellcheck="false">POLICY_HERE</textarea></details></div></div><div class="actions"><button id="run">Evaluate my study</button> <span id="status" role="status" aria-live="polite"></span></div><p id="result"></p></section></main><footer>Private local session. Stop it from the terminal with Ctrl+C. The last three packets remain available until the session closes.</footer><script>
 const $=s=>document.querySelector(s); const statusText=$('#status'); const results=$('#result');
 let chosenFile=null;
@@ -89,6 +90,12 @@ class Handler(BaseHTTPRequestHandler):
         route = self.route()
         if route is None:
             return
+        if route == "reader/":
+            self.send(200, docket_studio.reader_html(), "text/html; charset=utf-8")
+            return
+        if route.startswith("dockets/"):
+            self.docket_get(route)
+            return
         sample = files("switchproof").joinpath("sample")
         if route == "":
             from html import escape
@@ -141,11 +148,52 @@ class Handler(BaseHTTPRequestHandler):
             b'{"error":"This artifact is missing or expired. Run the review again."}',
         )
 
+    def docket_get(self, route):
+        pieces = route.split("/")
+        with self.server.packet_lock:
+            cached = self.server.dockets.get(pieces[1]) if len(pieces) == 3 else None
+        if cached is None:
+            self.send(
+                404, b'{"error":"Docket missing or expired; reopen it in the reader."}'
+            )
+            return
+        doc, data = cached
+        if pieces[2] in ("review-en", "review-zh"):
+            self.send(
+                200,
+                docket_studio.view_html(doc, pieces[2] == "review-zh"),
+                "text/html; charset=utf-8",
+            )
+        elif pieces[2] == "review.zip":
+            self.send(
+                200,
+                zipped(data),
+                "application/zip",
+                'attachment; filename="switchproof-docket-review.zip"',
+            )
+        else:
+            self.send(404, b"{}")
+
+    def docket_post(self, req):
+        doc, data = docket_studio.browser_study(req)
+        key = sha(data["summary.json"])[:24]
+        with self.server.packet_lock:
+            self.server.dockets[key] = (doc, data)
+            self.server.dockets.move_to_end(key)
+            while len(self.server.dockets) > 3:
+                self.server.dockets.popitem(last=False)
+        self.send(
+            200,
+            json.dumps(
+                {"prefix": "../dockets/" + key + "/", "verdict": doc["verdict"]}
+            ).encode(),
+        )
+
     def do_POST(self):
         route = self.route()
         if route is None:
             return
-        if route != "evaluate":
+        if route not in ("evaluate", "reader/evaluate"):
             self.send(404, b"{}")
             return
         origin = self.headers.get("Origin")
@@ -164,6 +212,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < count <= BODY_LIMIT:
                 raise Invalid("request is empty or exceeds the Studio upload limit")
             req = parse_json(self.rfile.read(count))
+            if route == "reader/evaluate":
+                self.docket_post(req)
+                return
             with tempfile.TemporaryDirectory() as tmp:
                 t = Path(tmp)
                 if (
@@ -214,6 +265,7 @@ def create_server():
     srv.host = f"127.0.0.1:{srv.server_port}"
     srv.prefix = "/" + secrets.token_urlsafe(24) + "/"
     srv.packets = collections.OrderedDict()
+    srv.dockets = collections.OrderedDict()
     srv.packet_lock = Lock()
     srv.eval_slots = BoundedSemaphore(1)
     return srv
@@ -221,7 +273,7 @@ def create_server():
 
 def serve():
     with create_server() as srv:
-        url = "http://" + srv.host + srv.prefix
+        url = "http://" + srv.host + srv.prefix + "reader/"
         print("Local Studio (Ctrl+C to stop):", url, flush=True)
         webbrowser.open(url)
         try:

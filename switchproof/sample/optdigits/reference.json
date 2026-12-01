@@ -1,0 +1,45 @@
+{
+  "archive_sha256": "0d7b054fea010270e9b3f06411c654c5e59547732ad626381980baffe0a23fb0",
+  "dataset_doi": "10.24432/C50P49",
+  "expanded_csv_sha256": {
+    "adverse": {
+      "calibration": "be3b0ae593f6b0f3414a5874e51deeacbb551327489edb95c340fba7b3d636f6",
+      "shadow-a.attempts": "c9f45b664359a6590fb05eb2caa844a581a27c8f009822795236d91ff0b986d9",
+      "shadow-a.labels": "796b0212bf6551ccdd57efc2040095b9bce66360ac43d53af4c70d70f050f917",
+      "shadow-b.attempts": "6b625d108c1d0f43590849a48d12cdffeac6ce607cadc9e6346d8bebc9f593f5",
+      "shadow-b.labels": "192f0438f4375f977c3d27eb09bb9f28cfa9aefb971180f9b42da514b8b1b128"
+    },
+    "clean": {
+      "calibration": "be3b0ae593f6b0f3414a5874e51deeacbb551327489edb95c340fba7b3d636f6",
+      "shadow-a.attempts": "c9f45b664359a6590fb05eb2caa844a581a27c8f009822795236d91ff0b986d9",
+      "shadow-a.labels": "796b0212bf6551ccdd57efc2040095b9bce66360ac43d53af4c70d70f050f917",
+      "shadow-b.attempts": "a46e575e7932f37c01e7b882793af1baddb3d0ba2301a2eaea119865d75da28d",
+      "shadow-b.labels": "a18af564016fc84a26a8c2b78eabaeb682fad3088cf73424eca9d0b0e3f9f360"
+    }
+  },
+  "measurement_boundary": "Classifier outputs are trained and measured on the licensed data; clocks, service conditions, delays and fault masks are deterministic fixtures.",
+  "members_sha256": {
+    "optdigits.tes": "6ebb3d2fee246a4e99363262ddf8a00a3c41bee6014c373ed9d9216ba7f651b8",
+    "optdigits.tra": "e1b683cc211604fe8fd8c4417e6a69f31380e0c61d4af22e93cc21e9257ffedd"
+  },
+  "provenance": {
+    "dev": 760,
+    "ink_split": 314,
+    "shadow-a": {
+      "rows": 958,
+      "slices": {
+        "dense-ink": 468,
+        "light-ink": 490
+      }
+    },
+    "shadow-b": {
+      "rows": 839,
+      "slices": {
+        "dense-ink": 397,
+        "light-ink": 442
+      }
+    },
+    "test": 1797,
+    "train": 3063
+  }
+}

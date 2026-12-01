@@ -17,6 +17,13 @@ def build(target):
         "engine.py",
         "bundle.py",
         "contracts.py",
+        "shadow.py",
+        "assembly.py",
+        "docket.py",
+        "docket_view.py",
+        "docket_io.py",
+        "docket_cli.py",
+        "docket_studio.py",
         "report.py",
         "studio.py",
         "sealing.py",
@@ -27,6 +34,21 @@ def build(target):
         "sample/LICENSE-CC-BY-4.0.txt",
     ):
         items["switchproof/" + name] = (ROOT / "switchproof" / name).read_bytes()
+    from pathlib import PurePosixPath
+
+    for name in ("NOTICE.md", "plan.json", "reference.json", "LICENSE-CC-BY-4.0.txt"):
+        path = PurePosixPath("switchproof/sample/optdigits") / name
+        items[str(path)] = (ROOT / path).read_bytes()
+    for scenario in ("clean", "adverse"):
+        for name in (
+            "calibration.csv.gz",
+            "shadow-a.attempts.csv.gz",
+            "shadow-a.labels.csv.gz",
+            "shadow-b.attempts.csv.gz",
+            "shadow-b.labels.csv.gz",
+        ):
+            path = PurePosixPath("switchproof/sample/optdigits") / scenario / name
+            items[str(path)] = (ROOT / path).read_bytes()
     items["RIGHTS.md"] = (ROOT / "RIGHTS.md").read_bytes()
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w") as z:

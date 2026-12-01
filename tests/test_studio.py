@@ -112,3 +112,40 @@ class StudioTest(unittest.TestCase):
 
     def test_session_does_not_expose_input_text(self):
         self.assertEqual(self.request("local/input.csv")[0], 404)
+
+    def test_docket_reader_and_pinned_archive(self):
+        from switchproof.docket_io import fixture
+
+        status, html = self.request("reader/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Review a recorded docket", html)
+        self.assertNotIn(b"https://", html)
+        status, data = self.request("reader/evaluate", {"example": "adverse"})
+        self.assertEqual(status, 200)
+        result = json.loads(data)
+        self.assertEqual(result["verdict"], "HOLD")
+        prefix = result["prefix"].removeprefix("../")
+        response, review = self.request(prefix + "review-zh")
+        self.assertEqual(response, 200)
+        self.assertIn("不要推广".encode(), review)
+        code, zipdata = self.request(prefix + "review.zip")
+        self.assertEqual(code, 200)
+        with zipfile.ZipFile(io.BytesIO(zipdata)) as archive:
+            self.assertIn("docket.zip", archive.namelist())
+            self.assertIn("DATA-NOTICE.txt", archive.namelist())
+        doc, archive = fixture("clean")
+        payload = {
+            "archive": base64.b64encode(archive["docket.zip"]).decode(),
+            "anchor": doc["anchor"],
+            "head": "0" * 64,
+        }
+        code, response = self.request("reader/evaluate", payload)
+        self.assertEqual(code, 400)
+        self.assertIn("head differs", json.loads(response)["error"])
+        payload["head"] = doc["head"]
+        code, response = self.request("reader/evaluate", payload)
+        self.assertEqual(code, 200)
+        data = json.loads(response)
+        self.assertEqual(data["verdict"], "READY_FOR_CANARY")
+        p = data["prefix"].removeprefix("../")
+        self.assertIn(b"Arithmetic was not replayed", self.request(p + "review-en")[1])

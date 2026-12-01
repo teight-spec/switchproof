@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 import re
-from . import __version__
+from . import V1_RECEIPT_VERSION as __version__
 from .bundle import packet
 from .contracts import (
     MAX_ROWS,
