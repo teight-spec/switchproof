@@ -164,12 +164,18 @@ class RouteWorkflow(unittest.TestCase):
         self.assertIn(b"Creative Commons", shared["DATA-NOTICE.txt"])
 
     def test_budget_guard_refuses_an_unstaffed_cell(self):
-        data = self.staff.read_bytes().replace(b"Peak,specialists,1000,4\n", b"")
-        p = self.dir / "no-peak.csv"
-        p.write_bytes(data)
-        self.staff = p
-        with self.assertRaisesRegex(Invalid, "no planned staffing"):
-            self.prepare()
+        original = self.staff.read_bytes().splitlines()
+        reduced = [x for x in original if not x.startswith(b"Peak,specialists,")]
+        self.assertEqual(len(original) - len(reduced), 1)
+        dest = self.dir / "no-peak.csv"
+        self.staff = dest
+        for sep in (b"\n", b"\r\n"):
+            with self.subTest(sep=sep):
+                dest.write_bytes(sep.join(original) + sep)
+                self.prepare()  # callers may still provide either line ending.
+                dest.write_bytes(sep.join(reduced) + sep)
+                with self.assertRaisesRegex(Invalid, "no planned staffing"):
+                    self.prepare()
 
     def test_duplicate_audit_and_off_taxonomy_fail(self):
         y = self.dir / "incorrect.csv"

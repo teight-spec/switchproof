@@ -1,0 +1,4 @@
+# CSV/JSON examples are digest-bearing inputs. Keep Git checkouts canonical on Windows.
+*.csv text eol=lf
+*.json text eol=lf
+*.csv.gz binary
