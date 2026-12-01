@@ -127,3 +127,15 @@ missing imports; measure startup intake steps and CPU/memory on declared
 large generated workloads. Maintain v1/v2 compatibility; clean cross-platform
 CI and anonymous download tests before publication. A release number alone
 does not meet this gate.
+
+### Buyer-path review, iteration two
+
+Independent review found four practical failure modes before publication. Teams
+sharing a time slot need separate fallback assignment, so allow an explicit
+operator-projected Review team and reject overlap only within that team. A
+confirmed missing-candidate-output gate requires collection repair, not another
+label audit. Adjudicators return only the newly assigned rows; accept multiple
+label snapshots without blanking old decisions and refuse conflicting claims.
+Finally, an operations recipient checks a shareable ZIP without receiving raw
+IDs or internal worklists. A file digest still does not certify identity,
+business completeness or adoption.
