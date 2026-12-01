@@ -166,6 +166,28 @@ try{
  const briefPath=path.join(temp,'pilot-share.zip');
  await fs.writeFile(briefPath,Buffer.from(await(await fetch(briefUrl)).arrayBuffer()));
  assert.match(execFileSync(python,['-m','switchproof','routing','check-brief',briefPath,'--expect',briefHash],{cwd:repo,encoding:'utf8'}),/matched the supplied/);
+ // Make the local transport actually finish, but withhold its response from
+ // the tab until the operator changes audit selection or abandons the review.
+ await js(`(() => {
+  const send=window.fetch.bind(window);
+  window.fetch=async (...args)=>{
+   const response=await send(...args);
+   if(args[0]==='assess')await new Promise(done=>{window.finishHeldAssessment=done});
+   return response;
+  };
+ })()`);
+ await pickFiles('#audit-file',[fixturePath('audits.csv.gz')]);
+ assert.equal(await js("document.querySelector('#result-area').hidden && !document.querySelector('#brief-pin').textContent && !document.querySelector('#result-links').children.length"),true,'old brief stays visible after choosing new audit files');
+ await tap('#assess');await waitFor(()=>js("typeof window.finishHeldAssessment==='function'"));
+ await pickFiles('#audit-file',[fixturePath('partial-audits.csv.gz')]);
+ await js('window.finishHeldAssessment();delete window.finishHeldAssessment');
+ await waitFor(()=>js("!document.querySelector('#assess').disabled"));
+ assert.equal(await js("document.querySelector('#result-area').hidden && !document.querySelector('#result-links').children.length"),true,'late response reinstates stale download');
+ await tap('#assess');await waitFor(()=>js("typeof window.finishHeldAssessment==='function'"));
+ await tap('#start-over');await js('window.finishHeldAssessment();delete window.finishHeldAssessment');
+ await waitFor(()=>js("!document.querySelector('#freeze').disabled && !document.querySelector('#resume').disabled"));
+ assert.equal(await js("document.querySelector('#adjudication').hidden && document.querySelector('#result-area').hidden"),true,'abandoned assessment survives reset');
+
  await rpc('Page.navigate',{url:routeAddr});await waitFor(()=>js("!!document.querySelector('#resume')"));
  await js("document.querySelector('#resume-zone').open=true");
  await pickFiles('#tickets',[fixturePath('tickets.csv.gz')]);await pickFiles('#incumbent',[fixturePath('incumbent.csv.gz')]);await pickFiles('#candidate',[fixturePath('candidate.csv.gz')]);await pickFiles('#resume-lock',[lock]);

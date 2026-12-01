@@ -32,17 +32,25 @@ HANDOFF_PANEL
 <p><b id="brief-count"></b><br><code id="route-pin" class="overview"></code></p>
 <div class="link-line"><button id="copy-pin" type="button" class="ops-btn secondary">Copy pin</button><button id="download-lock" type="button" class="ops-btn secondary">Download lock</button><button id="start-over" type="button" class="ops-btn secondary">Start a new review</button></div>
 <form id="routing-assess"><div class="box file-field block"><label>Audited destinations (optional)<input id="audit-file" type="file" accept=".csv,.gz" multiple></label><small>Select up to eight sheets, including previous audits when adding a handoff result. No audited truth? Continue to see the coverage gap and get a blind worksheet. Do not copy the helpdesk's current Group into this field.</small></div>
-<button id="assess" class="ops-btn" type="submit">Assess the switch</button></form></section>
+<button id="assess" class="ops-btn" type="submit">Assess the switch</button><p id="audit-status" class="stream" role="status" aria-live="polite"></p></form></section>
 <section class="section" id="result-area" hidden><span class="eyebrow">Step 3</span><h2>Hand off the decision.</h2><p id="outcome" class="callout" role="status" aria-live="polite"></p><div class="link-line" id="result-links"></div><p class="outline-text">Shift minutes follow the supplied blocks; this report does not verify their timestamp source.</p><div id="brief-receipt" hidden><p class="outline-text">Record the ZIP digest in the change ticket separately from the attachment. It is not the freeze lock.</p><button id="copy-brief-pin" class="ops-btn secondary" type="button">Copy ZIP digest</button><p class="outline-text overview">Shareable ZIP SHA-256: <code id="brief-pin"></code></p></div><p class="outline-text">The brief ZIP excludes ticket IDs. Keep the two private worksheets inside your authorized review team.</p></section>
 </main><footer>Switchproof · No telemetry · data for this tab lives only in the local app process or your files</footer>
 <script>
 const $=s=>document.querySelector(s);
 const statusEl=$('#routing-status'),out=$('#outcome'),links=$('#result-links'),result=$('#result-area');
-const sourceNames=['tickets','incumbent','candidate'];let frozen=null,revision=0,checkedPin=null;
+const sourceNames=['tickets','incumbent','candidate'];let frozen=null,revision=0,checkedPin=null,decisionRevision=0,inFlight=false;
 const allButtons=['#stress','#normal','#incomplete','#freeze','#assess','#resume','#check-exports'];
 const sourceLabels={policy:'Policy',staffing:'Staffed minutes',tickets:'Attempted tickets',incumbent:'Incumbent results',candidate:'Candidate results'};
-function busy(v){for(const x of allButtons)$(x).disabled=v;if(frozen)for(const x of ['#freeze','#resume','#check-exports'])$(x).disabled=true}
+function busy(v){inFlight=v;for(const x of allButtons)$(x).disabled=v;if(frozen)for(const x of ['#freeze','#resume','#check-exports'])$(x).disabled=true}
 function error(text,where){(where||statusEl).textContent=text}
+function clearDecision(){
+ decisionRevision++;result.hidden=true;out.textContent='';links.replaceChildren();
+ $('#brief-pin').textContent='';$('#brief-receipt').hidden=true;
+}
+$('#audit-file').addEventListener('change',()=>{
+ clearDecision();
+ $('#audit-status').textContent='Audit selection changed. Assess again for a new brief.';
+});
 function clearCheck(){checkedPin=null;$('#export-check').hidden=true;$('#check-details').replaceChildren()}
 function sourceChanged(){revision++;clearCheck();error('')}
 for(const x of [...sourceNames,'staffing'])$('#'+x).addEventListener('change',sourceChanged);
@@ -77,34 +85,59 @@ function showCheck(d){
  }
  panel.hidden=false;title.focus();
 }
-$('#check-exports').onclick=async()=>{const at=revision;busy(true);clearCheck();error('Checking exports without opening audit labels…');try{
+$('#check-exports').onclick=async()=>{if(inFlight)return;const at=revision;busy(true);clearCheck();error('Checking exports without opening audit labels…');try{
  const d=await post('preflight',await intakeBody());if(at!==revision)return;showCheck(d);error('');
 }catch(e){if(at===revision)error(e.message)}finally{busy(false)}};
 function reveal(d){result.hidden=false;$('#brief-pin').textContent=d.brief_pin;$('#brief-receipt').hidden=false;$('#copy-brief-pin').textContent='Copy ZIP digest';out.textContent=d.decision.replaceAll('_',' ')+' · '+d.origin;links.replaceChildren();for(const [file,text,download] of [['review.html','Read the decision'],['review.zh.html','中文结论'],['shareable-brief.zip','Save shareable brief','switchproof-shareable-brief.zip'],['private-blind-audit.csv','Private blind audit sheet','private-blind-audit.csv'],['private-confirmed-errors.csv','Private new misroutes','private-confirmed-errors.csv']]){
 const a=document.createElement('a');a.href=d.prefix+file;a.textContent=text;if(download)a.download=download;links.append(a)}links.firstChild.focus()}
-async function example(kind){busy(true);error('Opening the captured rehearsal…');try{reveal(await post('example',{scenario:kind}));error('')}catch(e){error(e.message)}finally{busy(false)}}
+async function example(kind){
+ if(inFlight)return;clearDecision();const at=decisionRevision;busy(true);error('Opening the captured rehearsal…');
+ try{const d=await post('example',{scenario:kind});if(at===decisionRevision){reveal(d);error('')}}
+ catch(e){if(at===decisionRevision)error(e.message)}finally{busy(false)}
+}
 $('#stress').onclick=()=>example('constrained');$('#normal').onclick=()=>example('normal');$('#incomplete').onclick=()=>example('incomplete');
 function stage2(doc){
- frozen=doc;$('#route-pin').textContent=frozen.pin;$('#brief-count').textContent=frozen.attempts.toLocaleString()+' attempted tickets frozen';$('#adjudication').hidden=false;$('#audit-title').focus();
+ clearDecision();$('#audit-status').textContent='';frozen=doc;$('#route-pin').textContent=frozen.pin;$('#brief-count').textContent=frozen.attempts.toLocaleString()+' attempted tickets frozen';$('#adjudication').hidden=false;$('#audit-title').focus();
  for(const input of $('#routing-prepare').elements)input.disabled=true;error('');
 }
-$('#routing-prepare').onsubmit=async event=>{event.preventDefault();const at=revision,preview=checkedPin;busy(true);error('Checking case IDs, versions and staffing…');try{
+$('#routing-prepare').onsubmit=async event=>{event.preventDefault();if(inFlight)return;const at=revision,preview=checkedPin;busy(true);error('Checking case IDs, versions and staffing…');try{
 const d=await post('freeze',await intakeBody());if(at!==revision||(preview&&d.pin!==preview)){clearCheck();throw Error('Inputs changed during the check. Review the selected files before freezing.')}stage2(d);
 }catch(e){error(e.message)}finally{busy(false);if(frozen)$('#freeze').disabled=$('#resume').disabled=true}};
-$('#resume').onclick=async()=>{busy(true);clearCheck();error('Checking the saved lock and original exports…');try{
+$('#resume').onclick=async()=>{if(inFlight)return;const at=revision;busy(true);clearCheck();error('Checking the saved lock and original exports…');try{
 const l=$('#resume-lock').files[0],expect=$('#resume-pin').value.trim();if(!l||l.size>262144||!/^[0-9a-f]{64}$/.test(expect))throw Error('Choose the original lock and enter its 64-character SHA-256.');
-const body=await readFiles(sourceNames.map(n=>[n,'#'+n]));stage2(await post('resume',{...body,lock:await l.text(),expect}));
+const body=await readFiles(sourceNames.map(n=>[n,'#'+n]));const d=await post('resume',{...body,lock:await l.text(),expect});
+if(at!==revision||l!==$('#resume-lock').files[0]||expect!==$('#resume-pin').value.trim())throw Error('The lock or files changed. Review your selection before resuming.');
+stage2(d);
 }catch(e){error(e.message)}finally{busy(false);if(frozen)$('#freeze').disabled=$('#resume').disabled=true}};
-$('#routing-assess').onsubmit=async event=>{event.preventDefault();if(!frozen)return;busy(true);try{
-const files=Array.from($('#audit-file').files);const inputSize=sourceNames.reduce((s,k)=>s+$('#'+k).files[0].size,0);
-if(files.length>8||inputSize+files.reduce((sum,f)=>sum+f.size,0)>7340032)throw Error('Select at most eight audits and use CLI for more than 7 MiB combined.');
-const audit=await Promise.all(files.map(async f=>pack(new Uint8Array(await f.arrayBuffer()))));
-const body=await readFiles(sourceNames.map(n=>[n,'#'+n]));const d=await post('assess',{...body,audit,lock:frozen.lock,expect:frozen.pin});reveal(d);
-}catch(e){result.hidden=false;links.replaceChildren();$('#brief-pin').textContent='';$('#brief-receipt').hidden=true;error(e.message,out);out.scrollIntoView()}finally{busy(false);$('#freeze').disabled=$('#resume').disabled=true}};
+$('#routing-assess').onsubmit=async event=>{
+ event.preventDefault();if(inFlight||!frozen)return;
+ clearDecision();const at=decisionRevision,submission=frozen;
+ const stillCurrent=()=>at===decisionRevision&&submission===frozen;
+ const auditStatus=$('#audit-status');
+ auditStatus.textContent='Assessing the selected audit files…';busy(true);
+ try{
+  const files=Array.from($('#audit-file').files);
+  const inputSize=sourceNames.reduce((s,k)=>s+($('#'+k).files[0]?.size||0),0);
+  if(files.length>8||inputSize+files.reduce((sum,f)=>sum+f.size,0)>7340032)throw Error('Select at most eight audits and use CLI for more than 7 MiB combined.');
+  const [audit,body]=await Promise.all([
+   Promise.all(files.map(async f=>pack(new Uint8Array(await f.arrayBuffer())))),
+   readFiles(sourceNames.map(n=>[n,'#'+n]))
+  ]);
+  if(!stillCurrent())return;
+  const d=await post('assess',{...body,audit,lock:submission.lock,expect:submission.pin});
+  if(stillCurrent()){auditStatus.textContent='';reveal(d)}
+ }catch(e){if(stillCurrent())auditStatus.textContent=e.message}
+ finally{busy(false)}
+};
 $('#copy-pin').onclick=async()=>{try{await navigator.clipboard.writeText(frozen.pin);$('#copy-pin').textContent='Copied'}catch(e){window.getSelection().selectAllChildren($('#route-pin'))}};
 $('#copy-brief-pin').onclick=async()=>{const pin=$('#brief-pin');if(!pin.textContent)return;try{await navigator.clipboard.writeText(pin.textContent);$('#copy-brief-pin').textContent='ZIP digest copied'}catch{window.getSelection().selectAllChildren(pin)}};
 $('#download-lock').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([frozen.lock],{type:'application/json'}));a.download='routing.lock.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-$('#start-over').onclick=()=>{frozen=null;clearCheck();for(const el of $('#routing-prepare').elements)el.disabled=false;$('#adjudication').hidden=true;$('#resume').disabled=false;$('#audit-file').value='';result.hidden=true;out.textContent='';links.replaceChildren();$('#tickets').focus()};
+$('#start-over').onclick=()=>{
+ frozen=null;clearCheck();clearDecision();
+ for(const el of $('#routing-prepare').elements)el.disabled=false;
+ $('#adjudication').hidden=true;$('#audit-file').value='';$('#audit-status').textContent='';error('');
+ busy(inFlight);$('#tickets').focus();
+};
 HANDOFF_SCRIPT
 </script></body></html>"""
 
