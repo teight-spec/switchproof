@@ -138,6 +138,11 @@ No checksums are signatures or legal sign-offs.
 
 ## Receive a brief without getting the ticket files
 
+This section is for the current source checkout (`python3 -m switchproof
+studio`). If you use the published 3.1.0 zipapp, follow the earlier
+`check-brief` command and open the extracted report separately. The
+downloaded 3.1.0 application does not have this recipient panel.
+
 The producer copies **ZIP digest** from the result (or from the separate
 `Shareable ZIP SHA-256` line printed by `routing assess`), and records it in
 the change ticket separately from the attachment. Send the shareable brief
