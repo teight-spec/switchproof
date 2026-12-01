@@ -1,0 +1,32 @@
+{
+  "archive_sha256": "7df623fd2d300a4d235d6ee5bd396c9a28258d3a0ccb29abdb054506eba153f8",
+  "groups": {
+    "dev": {
+      "retained_groups": 1816,
+      "source_groups": 2033
+    },
+    "test": {
+      "retained_groups": 2605,
+      "source_groups": 2974
+    },
+    "train": {
+      "retained_groups": 11514,
+      "source_groups": 11514
+    }
+  },
+  "locale_codes": [
+    "en-US",
+    "fr-FR",
+    "zh-CN"
+  ],
+  "members_sha256": {
+    "en-US": "c70f75c6a543a26e249ec383df67733ad9b1066f6c0406c2e04a3f03356e407e",
+    "fr-FR": "f9bf3db170ad415b389e4c9594dd0f8f80c38188143e05cc4459a6fa7df7cf49",
+    "zh-CN": "992bf0bef3d678f08c27e514739bc851163e8f40f530bfb4d5970a2c24408ace"
+  },
+  "number_of_rows": 13263,
+  "paired_csv_sha256": "0fc1a45f06e433918d1c3850df56b91885fa5beb4f886253ad1bedd027ff21ae",
+  "scope": "Reproducibility of the bundled comparison, not evidence of field performance.",
+  "seed": 73919,
+  "study": "MASSIVE 1.0 \u00b7 three selected locales"
+}
