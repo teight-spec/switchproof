@@ -3,7 +3,9 @@
 from __future__ import annotations
 from base64 import b64decode
 from html.parser import HTMLParser
+from math import ulp
 from . import routing
+from .bundle import rounded
 from .contracts import (
     Invalid,
     MAX_ROWS,
@@ -46,6 +48,13 @@ LOAD_KEYS = (
         for v in ("reviews", "minutes", "excess_minutes", "unavailable")
     ),
 )
+CAP_KEYS = {
+    "wrong_per_100": "wrong_per_100",
+    "extra_cost_per_100": "extra_cost_per_100",
+    "missing_label_per_100": "missing_label_per_100",
+    "unavailable_incumbent_per_100": "missing_result_per_100",
+    "unavailable_candidate_per_100": "missing_result_per_100",
+}
 
 
 def local(en, zh):
@@ -109,6 +118,26 @@ def verify_loaded_counts(report, cover, acts):
     return {t for _, t in used}
 
 
+def check_gate(gate, limits):
+    lo, hi, cap = (
+        number(gate[k], "constraint bounds", -1e8, 1e8) for k in ("low", "high", "cap")
+    )
+    if lo > hi or cap != rounded(limits[CAP_KEYS[gate["metric"]]]):
+        raise Invalid("reported constraint disagrees with the copied policy")
+    status = gate["status"]
+    if (status == "thin") != (gate["groups"] < limits["minimum_groups"]):
+        raise Invalid("reported gate status disagrees with minimum support")
+    # The original step classifies unrounded bounds. Its written numbers are
+    # rounded to 9 decimal places; preserve legitimate near-cap ambiguity.
+    tolerance = max(1e-9, 2 * ulp(cap))
+    if (
+        (status == "fail" and lo < cap - tolerance)
+        or (status == "pass" and hi > cap + tolerance)
+        or (status == "uncertain" and (lo > cap + tolerance or hi < cap - tolerance))
+    ):
+        raise Invalid("reported gate status disagrees with its written interval")
+
+
 def check_claim(report):
     # Validation of the claimed facts shown in the compact review. Not a
     # substitute for replay of the original rosters, staffing and model outputs.
@@ -146,6 +175,7 @@ def check_claim(report):
     gates = report["gates"]
     if not isinstance(gates, list) or len(gates) != len(needed):
         raise Invalid("missing or extra reported constraints")
+    by_scope = {None: cover["source_groups"]}
     for g in gates:
         keys(g, GATE_KEYS, "reported constraint")
         k = (g["scope"], g["metric"])
@@ -153,11 +183,9 @@ def check_claim(report):
             raise Invalid("unexpected or duplicate reported constraint")
         needed.remove(k)
         count(g["groups"], "constraint groups", cover["source_groups"])
-        lo, hi, _ = (
-            number(g[k], "constraint bounds", -1e8, 1e8) for k in ("low", "high", "cap")
-        )
-        if lo > hi:
-            raise Invalid("reported constraint interval is inverted")
+        if by_scope.setdefault(g["scope"], g["groups"]) != g["groups"]:
+            raise Invalid("inconsistent group counts within a reported scope")
+        check_gate(g, p["risk"])
     if (
         routing.classify_review(report["load"], gates, cover["audited"])
         != report["decision"]
@@ -171,14 +199,19 @@ def recipient_next(d, i):
     if d["evidence_origin"] == "rehearsal" and d["decision"] == "PILOT_REVIEW":
         return {
             "title": (
-                "This rehearsal clears its configured checks.",
-                "本次回放满足设定的门槛。",
+                "This rehearsal reports that it cleared its checks.",
+                "报告显示本次回放满足设定的门槛。",
             )[i],
             "next": (
                 "Do not use the example to start a real pilot. A real change needs fresh matched attempts, separately audited outcomes and the actual staffed minutes.",
                 "不要用样例启动真实试跑。实际变更需要重新收集两边都尝试过的工单、独立审定和真实的净人审时间。",
             )[i],
         }
+    if d["decision"] == "PILOT_REVIEW":
+        text = (
+            "The producer reports that the evidence and staffing gates cleared. Ask Support Ops to document the monitored pilot and stop conditions in the actual change ticket. This readout neither approves it nor sends traffic.",
+            "发起方报告证据与班表门槛均已满足。请客服运营负责人在变更单里记录小流量试跑、监测和停止条件。这份简报不批准上线，也不会发送流量。",
+        )[i]
     if (
         d["decision"] == "AUDIT"
         and d["support"]["unknown"]
@@ -229,6 +262,7 @@ def inspect_received(blob, expect=None):
     rehearsal = d["evidence_origin"] == "rehearsal"
     return {
         "verification": "digest_matches",
+        "evidence_origin": d["evidence_origin"],
         "notice": local(
             "ZIP bytes match the supplied digest. No sender identity, result replay, or approval was verified.",
             "ZIP 与提供的摘要匹配。这没有验证发送人、重算结论或批准上线。",

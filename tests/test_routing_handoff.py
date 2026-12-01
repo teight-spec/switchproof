@@ -99,12 +99,21 @@ class RoutingHandoff(unittest.TestCase):
             lambda d: d.update(decision="PILOT_REVIEW"),
             lambda d: d["support"].update(unknown=3),
             lambda d: d.update(evidence_origin="historical"),
+            lambda d: d["gates"][0].update(cap=11),
+            lambda d: d["gates"][0].update(high=70),
+            lambda d: d["gates"][0].update(groups=1),
         ):
             blob, pin = self.rebuilt("constrained", change)
             with self.assertRaisesRegex(
                 Invalid, "does not contain a valid routing decision"
             ):
                 inspect_received(blob, pin)
+
+    def test_rounding_does_not_reject_a_supported_boundary_claim(self):
+        blob, pin = self.rebuilt(
+            "normal", lambda d: d["gates"][0].update(high=d["gates"][0]["cap"])
+        )
+        self.assertEqual(inspect_received(blob, pin)["state"], "PILOT_REVIEW")
 
     def test_receiver_loopback_response_does_not_cache_or_extract_report(self):
         _, blob, pin = self.supplied("constrained")

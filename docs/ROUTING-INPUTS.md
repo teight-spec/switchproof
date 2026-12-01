@@ -160,4 +160,6 @@ with `--lang zh-CN` or `--json` if useful. Exit 0 means successfully read a
 report tied to the supplied digest, whether its finding is Hold or Pass;
 never use this as a rollout gate. Exit 3 means only the internal checks passed
 and the independent anchor is missing; exit 1 means it could not be verified.
+Machine consumers should read `evidence_origin` as `rehearsal` or declared
+`historical` for a matched report, never infer provenance from the wording.
 The older `check-brief` and all previous ZIPs remain compatible.

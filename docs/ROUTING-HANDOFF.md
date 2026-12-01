@@ -82,6 +82,9 @@ what we actually exercise.
 
 **Architecture.** Keep the existing allowlisted ZIP/byte bounds; parse bounded
 schema-3 structured summary and only display checked fields using text nodes.
+Cross-check aggregate counts, shift arithmetic and gate status against its
+reported support, copied policy and rounded interval. This check uses only
+reported values; it does not retrieve or recompute their source.
 Never execute or extract received HTML; never accept an internal/private
 workspace in the recipient path. Read the receiver ZIP in request memory,
 keep nothing in producer packet cache, no temp output, no persistent history,

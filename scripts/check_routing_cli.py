@@ -111,6 +111,7 @@ def inspect(artifact):
             assert (
                 received["zip_sha256"] == public_sha
                 and received["state"] == flag
+                and received["evidence_origin"] == "rehearsal"
                 and received["coverage"]["attempts"] == 1898
             )
             assert "only" in received["scope"]["en"]
