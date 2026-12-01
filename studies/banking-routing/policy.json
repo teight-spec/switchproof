@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "study": "Support routing rehearsal",
+  "owner_role": "Support Operations",
+  "origin": "rehearsal",
+  "incumbent": {"version": "word-route-v1", "min_score": 0.35},
+  "candidate": {"version": "char-route-v2", "min_score": 0.70},
+  "routes": ["cards", "cash", "transfers", "account", "app"],
+  "risk": {"wrong_per_100": 16, "extra_cost_per_100": 16, "missing_label_per_100": 8, "missing_result_per_100": 5, "minimum_groups": 200, "confidence": 0.95},
+  "cost": {"wrong_route": 1, "review": 0.15, "unit": "cost units"}
+}
