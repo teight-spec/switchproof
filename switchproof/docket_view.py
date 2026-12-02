@@ -3,10 +3,114 @@
 from __future__ import annotations
 from html import escape as e
 from .contracts import dump, sha
-from .report import CSS
+from .web import CSS, fmt, fmt_range, page
 
 MORE_CSS = """
-.timeline{list-style:none;border-left:2px solid #b8c7b6;margin:16px 0 18px 8px;padding:0 0 0 22px}.timeline li{position:relative;margin:0 0 12px;padding:16px 19px;border:1px solid var(--line);border-radius:13px;background:#fffef7}.timeline li::before{position:absolute;content:"";inset:24px auto auto -31px;width:15px;height:15px;background:#5f8f79;outline:4px solid var(--paper);border-radius:100%}.timeline h3{margin:0;color:var(--ink);font-size:18px}.timeline p{margin:6px 0;font-size:14px;color:var(--muted)}.label{display:inline-flex;align-items:baseline;gap:4px}.date{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.tags{display:flex;flex-wrap:wrap;gap:6px}.pair{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.pair .box{min-width:0;flex:1}.receipt{display:grid;gap:6px;font-size:14px}.receipt code{font-size:12px}.hero-aside b{display:block}.hero h1:lang(zh-CN){letter-spacing:-.02em}.empty{border:1px dashed #9bac9b;border-radius:10px;padding:18px}.subheading{font-size:19px;margin:22px 0 8px}.helpcopy{color:var(--muted);font-size:13px}.flag{margin:18px 0}.info{padding:14px 18px;border-radius:9px;background:#e6eee1}.compact{max-width:56rem}.disposition{margin:16px 0 4px;padding:13px 16px;background:#fff8dc;color:#344331;border-radius:10px}.details-table th{vertical-align:bottom}.proofgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px}.proofgrid dt,.proofgrid dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line)}dt{font-weight:640}details:open{background:#fafbf3}
+.timeline {
+  list-style: none;
+  border-left: 2px solid #b8c7b6;
+  margin: 16px 0 18px 8px;
+  padding: 0 0 0 22px;
+}
+
+.timeline li {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 16px 19px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.timeline li::before {
+  position: absolute;
+  content: "";
+  inset: 22px auto auto -31px;
+  width: 15px;
+  height: 15px;
+  background: #5f8f79;
+  outline: 4px solid var(--paper);
+  border-radius: 100%;
+}
+
+.timeline h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.timeline p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  border: 1px dashed #9bac9b;
+  border-radius: 10px;
+  padding: 18px;
+  color: var(--muted);
+}
+
+.subheading {
+  font-size: 18px;
+  margin: 22px 0 8px;
+}
+
+.info {
+  padding: 14px 18px;
+  border-radius: 9px;
+  background: #e6eee1;
+}
+
+.disposition {
+  margin: 16px 0 4px;
+  padding: 13px 16px;
+  background: #fff8dc;
+  color: #344331;
+  border-radius: 10px;
+}
+
+.details-table th {
+  vertical-align: bottom;
+}
+
+.proofgrid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 20px;
+}
+
+.proofgrid dt,
+.proofgrid dd {
+  margin: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.proofgrid dt {
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .proofgrid {
+    grid-template-columns: 1fr;
+  }
+
+  .proofgrid dt {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+
+  .proofgrid dd {
+    padding-top: 0;
+  }
+}
 """
 TITLE = {
     "HOLD": ("Do not promote.", "不要推广。"),
@@ -107,14 +211,6 @@ def summary(s, replayed=False, head_matched=False, provenance=None):
     }
 
 
-def fmt(x):
-    return "—" if x is None else f"{x:,.2f}"
-
-
-def fmt_range(a, b):
-    return fmt(a) if a == b else f"{fmt(a)} → {fmt(b)}"
-
-
 def selected_blocker(o):
     priority = {
         "late_or_failed_per_100": 0,
@@ -193,12 +289,12 @@ def next_step(o, i):
         w = next(x for x in o["windows"] if x["state"] != "closed")
         if w["state"] == "captured":
             return (
-                f"Close {e(w['name'])} with the identical paired-attempt export and labels as of <b>{w['cutoff']}</b>. Keep late labels visible, but outside the decision.",
-                f"用同一份已冻结的请求导出和截至 <b>{w['cutoff']}</b> 的标签结算 {e(w['name'])}。迟到标签单独计数，不进入决策。",
+                f"Close {e(w['name'])} with the identical paired-attempt export and labels as of <b>{e(str(w['cutoff']))}</b>. Keep late labels visible, but outside the decision.",
+                f"用同一份已冻结的请求导出和截至 <b>{e(str(w['cutoff']))}</b> 的标签结算 {e(w['name'])}。迟到标签单独计数，不进入决策。",
             )[i]
         return (
-            f"Capture {e(w['name'])} after {w['end']} and before {w['cutoff']}. Record every paired attempt, including failures.",
-            f"在 {w['end']} 之后、{w['cutoff']} 之前采集 {e(w['name'])}。包含失败在内的每一次成对请求都要记录。",
+            f"Capture {e(w['name'])} after {e(str(w['end']))} and before {e(str(w['cutoff']))}. Record every paired attempt, including failures.",
+            f"在 {e(str(w['end']))} 之后、{e(str(w['cutoff']))} 之前采集 {e(w['name'])}。包含失败在内的每一次成对请求都要记录。",
         )[i]
     if o["verdict"] == "READY_FOR_CANARY":
         if origin != "shadow":
@@ -262,7 +358,7 @@ def render(o, chinese=False, standalone=True):
         panel = []
         p = w.get("preview")
         m = w.get("metrics")
-        stamp = f'<span class="date">{w["start"].replace("T", " ")} — {w["end"].replace("T", " ")}</span>'
+        stamp = f'<span class="date">{e(str(w["start"]).replace("T", " "))} — {e(str(w["end"]).replace("T", " "))}</span>'
         trail = STATUS[state][i]
         captures = f" · {p['attempts']:,} {T('attempts', '次尝试')}" if p else ""
         if m:
@@ -321,7 +417,7 @@ def render(o, chinese=False, standalone=True):
                     + "</p>"
                 )
             panel.append(
-                f'<details><summary>{mtitle}</summary><table><tr><th>{T("Scope", "分组")}</th><th class="num">{T("Calibration", "校准")}</th><th class="num">{T("Window", "窗口")}</th></tr>{mix_rows}</table></details>'
+                f'<details><summary>{mtitle}</summary><div class="scroll" tabindex="0" aria-label="{T("Traffic mix table", "流量构成表")}"><table><thead><tr><th>{T("Scope", "分组")}</th><th class="num">{T("Calibration", "校准")}</th><th class="num">{T("Window", "窗口")}</th></tr></thead><tbody>{mix_rows}</tbody></table></div></details>'
             )
         else:
             panel.append(
@@ -353,15 +449,15 @@ def render(o, chinese=False, standalone=True):
                 for r in m["known_paired_movements"]
             )
             panel.append(
-                f'<details><summary>{T("What changed on the same labelled cases?", "同一批已标注样本上有什么变化？")}</summary><p>{T("Paired transitions include only timely labels; unknowns remain in the decision bounds. Below are the most frequent new wrong routes on these known cases, not the complete event log.", "成对变化只看及时标注的样本；未知标签仍纳入结论区间。下表是最常见的新增误判，不是完整原始记录。")}</p><div class="scroll" tabindex="0"><table><tr><th>{T("Scope", "分组")}</th><th>{T("Expected", "应分到")}</th><th>{T("Incumbent action", "原版本处理")}</th><th>{T("Challenger route", "候选分到")}</th><th class="num">{T("Cases", "条数")}</th></tr>{patterns}</table></div>'
+                f'<details><summary>{T("What changed on the same labelled cases?", "同一批已标注样本上有什么变化？")}</summary><p>{T("Paired transitions include only timely labels; unknowns remain in the decision bounds. Below are the most frequent new wrong routes on these known cases, not the complete event log.", "成对变化只看及时标注的样本；未知标签仍纳入结论区间。下表是最常见的新增误判，不是完整原始记录。")}</p><div class="scroll" tabindex="0" aria-label="{T("Frequent new wrong routes", "常见新增误判表")}"><table><thead><tr><th>{T("Scope", "分组")}</th><th>{T("Expected", "应分到")}</th><th>{T("Incumbent action", "原版本处理")}</th><th>{T("Challenger route", "候选分到")}</th><th class="num">{T("Cases", "条数")}</th></tr></thead><tbody>{patterns}</tbody></table></div>'
             )
             if movement:
                 panel.append(
-                    f'<h3 class="subheading">{T("Known transitions", "已知成对动作分布")}</h3><div class="scroll" tabindex="0"><table><tr><th>{T("Incumbent", "原版本")}</th><th>{T("Challenger", "候选版本")}</th><th class="num">{T("Cases", "条数")}</th></tr>{movement}</table></div>'
+                    f'<h3 class="subheading">{T("Known transitions", "已知成对动作分布")}</h3><div class="scroll" tabindex="0" aria-label="{T("Known paired transitions", "已知成对动作分布表")}"><table><thead><tr><th>{T("Incumbent", "原版本")}</th><th>{T("Challenger", "候选版本")}</th><th class="num">{T("Cases", "条数")}</th></tr></thead><tbody>{movement}</tbody></table></div>'
                 )
             panel.append("</details>")
         panels.append(
-            f'<section class="section" id="w{j}"><span class="eyebrow">{T("Shadow window", "影子窗口")} / {j:02d}</span><h2>{e(w["name"])}</h2><p class="muted">{stamp} · {T("Labels cut off", "标签截点")} {w["cutoff"]}</p>{"".join(panel)}</section>'
+            f'<section class="section" id="w{j}"><span class="eyebrow">{T("Shadow window", "影子窗口")} / {j:02d}</span><h2>{e(w["name"])}</h2><p class="muted">{stamp} · {T("Labels cut off", "标签截点")} {e(str(w["cutoff"]))}</p>{"".join(panel)}</section>'
         )
     known = o["replayed"]
     check = o["head_matched"]
@@ -399,13 +495,23 @@ def render(o, chinese=False, standalone=True):
         "Digests are not signatures and do not establish who created a file or whether these exports are exhaustive. There is no deployment connection, live rollback, or protection against drift beyond the declared windows.",
         "摘要不是签名，无法证明文件作者或导出是否完整；也没有部署接口、实时回滚，不能保证实际业务以后不会漂移。",
     )
-    return f"""<!doctype html><html lang="{loc}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name} · Switchproof</title><style>{CSS}{MORE_CSS}</style><body><a class="sr skip" href="#main">{T("Skip to decision", "跳到判断")}</a><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><span class="meta">{T("Release docket / 2.0", "发布档案 / 2.0")}</span></header><main id="main" tabindex="-1">
+    body = f"""
 <section class="hero"><div><span class="eyebrow">{name} · R{o["revision"]}</span><h1>{label}</h1><p>{e(o["baseline_revision"])} → {e(o["challenger_revision"])}</p><span class="pill {scls}">{verdict_note} · {v.replace("_", " ")}</span> <span class="pill uncertain">{origin}</span></div><div class="hero-aside"><b>{nclosed}/{len(o["windows"])}</b><small>{T("preplanned windows closed", "个预定窗口已结算")}</small><b>{attempts:,}</b><small>{T("paired attempts captured", "次成对请求已捕获")}</small></div></section>
 <nav class="nav" aria-label="{T("Review navigation", "报告目录")}"><a href="#move">{T("Next move", "下一步")}</a><a href="#timeline">{T("Window timeline", "窗口时间线")}</a><a href="#proof">{T("Evidence receipt", "证据回执")}</a>{links}</nav>
 <section class="section" id="move"><span class="eyebrow">01 / {T("Decision", "发布决定")}</span><h2>{T("What should the owner do?", "负责人下一步做什么？")}</h2><p class="notice">{next_step(o, i)}</p>{sign_note}{source}<p class="muted">{T("Accountable role", "负责角色")}: {e(o["owner_role"])}. {T("Restore reference", "回退版本")}: <code>{e(o["rollback_ref"])}</code>. {T("Recorded advice only; no traffic changed.", "仅记录建议；没有改变流量。")}</p></section>
 <section class="section" id="timeline"><span class="eyebrow">02 / {T("Predeclared windows", "预先声明的窗口")}</span><h2>{T("Find the window that changed the call.", "找出改变结论的那个窗口。")}</h2><p>{T("A good window cannot cover up a failed one. Keep late and missing outcomes in view; they can widen the estimate rather than disappear.", "表现好的窗口不能抵消失败窗口。迟到和缺失标签依然影响区间，不从分母剔除。")}</p><ol class="timeline">{"".join(timeline)}</ol></section>
 {"".join(panels)}
-<section class="section" id="proof"><span class="eyebrow">03 / {T("Review receipt", "复核回执")}</span><h2>{T("What exactly was verified?", "到底核验了什么？")}</h2><p class="info">{proof_text}</p><dl class="proofgrid"><dt>{T("Plan anchor", "计划摘要")}</dt><dd><code>{o["anchor"]}</code></dd><dt>{T("Latest receipt", "最新回执")}</dt><dd><code>{o["head"]}</code></dd><dt>{T("Thresholds", "阈值")}</dt><dd>{o["policy"]["baseline_threshold"]:.4g} → {o["calibration_threshold"]:.4g} · {o["calibration_groups"]:,} {T("calibration groups", "个校准组")}</dd><dt>{T("Captured deadline", "冻结时限")}</dt><dd>{o["deadline_ms"]} ms</dd></dl><details><summary>{T("Statistical interpretation and limitations", "怎样理解区间和局限")}</summary><p>{T("Observed paired ranges account for all possible true labels on unadjudicated cases. The finite-sample bounds protect a fixed set of scopes, outcomes and scheduled looks.", "成对观察范围考虑未标注样本所有可能真值；有限样本区间保护预先固定的分组、指标及观察次数。")} {T("Confidence under the declared assumptions:", "在上述前提下的置信水平：")} {100 * o["confidence"]:.1f}%. {T("Dependent groups, arbitrary analyst peeks, label errors or a changed traffic mix can invalidate inference.", "组间关联、临时追加观察、错标或流量变化可能使推断失效。")}</p><p>{faith}</p></details></section></main><footer>{T("Switchproof · Local processing only", "Switchproof · 仅本机处理")}</footer></body></html>"""
+<section class="section" id="proof"><span class="eyebrow">03 / {T("Review receipt", "复核回执")}</span><h2>{T("What exactly was verified?", "到底核验了什么？")}</h2><p class="info">{proof_text}</p><dl class="proofgrid"><dt>{T("Plan anchor", "计划摘要")}</dt><dd><code>{e(str(o["anchor"]))}</code></dd><dt>{T("Latest receipt", "最新回执")}</dt><dd><code>{e(str(o["head"]))}</code></dd><dt>{T("Thresholds", "阈值")}</dt><dd>{o["policy"]["baseline_threshold"]:.4g} → {o["calibration_threshold"]:.4g} · {o["calibration_groups"]:,} {T("calibration groups", "个校准组")}</dd><dt>{T("Captured deadline", "冻结时限")}</dt><dd>{e(str(o["deadline_ms"]))} ms</dd></dl><details><summary>{T("Statistical interpretation and limitations", "怎样理解区间和局限")}</summary><p>{T("Observed paired ranges account for all possible true labels on unadjudicated cases. The finite-sample bounds protect a fixed set of scopes, outcomes and scheduled looks.", "成对观察范围考虑未标注样本所有可能真值；有限样本区间保护预先固定的分组、指标及观察次数。")} {T("Confidence under the declared assumptions:", "在上述前提下的置信水平：")} {100 * o["confidence"]:.1f}%. {T("Dependent groups, arbitrary analyst peeks, label errors or a changed traffic mix can invalidate inference.", "组间关联、临时追加观察、错标或流量变化可能使推断失效。")}</p><p>{faith}</p></details></section>"""
+    return page(
+        f"{name} · Switchproof",
+        body,
+        lang=loc,
+        extra_css=MORE_CSS,
+        skip_href="#main",
+        skip_label=T("Skip to decision", "跳到判断"),
+        header_right=f'<span class="meta">{T("Release docket / 2.0", "发布档案 / 2.0")}</span>',
+        footer=T("Switchproof · Local processing only", "Switchproof · 仅本机处理"),
+    )
 
 
 def packet(doc, attribution=None):

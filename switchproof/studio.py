@@ -12,33 +12,271 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, BoundedSemaphore
 from importlib.resources import files
 from pathlib import Path
+from html import escape
 from .contracts import Invalid, parse_json, sha
 from .bundle import compute, materialize_sample
-from .report import CSS
+from .web import CLIENT_JS, CSS, page
 from . import docket_studio, routing_studio, routing_io
 from .routing_handoff import browser_inspect
 from .studio_package import zipped
 
 BODY_LIMIT = 12 * 1024 * 1024
 FILE_LIMIT = 8 * 1024 * 1024
-HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Switchproof · Release studio</title><style>CSS_HERE
-textarea{width:100%;min-height:290px;padding:13px;background:#fafbf6;color:#143935;border:1px solid #a5b7a9;border-radius:7px;font:13px/1.5 ui-monospace,monospace}button,.picker{display:inline-block;background:#18483e;color:#f4fff7;border:1px solid #18483e;border-radius:9px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}.picker input{max-width:100%;color:inherit}.hero button{background:var(--aqua);color:var(--ink);border:0}.actions{margin:15px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}button:disabled{opacity:.6;cursor:wait}textarea:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #a46526;outline-offset:3px}.sr:focus{position:static}.box{min-width:0}.hero-aside small{margin-top:5px}.picker{display:block;border:1px dashed #709182;color:var(--ink);background:#edf2e8;padding:20px}.picker{position:relative;text-align:center;min-height:134px;display:grid;place-content:center;gap:5px;cursor:pointer}.picker:focus-within,.picker.over{outline:3px solid #b87b42;background:#dceee3}.picker strong{font-size:17px}.picker small{color:var(--muted)}.picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.picker .action{display:inline;color:#175f48;font-weight:650;text-decoration:underline;text-underline-offset:3px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}.form-grid label{display:grid;gap:4px;font-size:12px;font-weight:650;color:#425c50}.form-grid label.wide{grid-column:1/-1}.form-grid input{width:100%;min-width:0;padding:8px 9px;border:1px solid #acbba9;background:#fcfdf6;color:var(--ink);border-radius:6px;font:15px system-ui}.hint{margin:6px 0 14px;color:var(--muted);font-size:13px}
-</style><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><span class="meta"><a href="reader/">Release docket</a> · one-off studio</span></header><main><section class="hero"><div><span class="eyebrow">Model release studio</span><h1>Should we switch?</h1><p>Compare two classifiers on the same cases. Find out what gets better, what gets worse, and whether the evidence clears your launch conditions.</p><button id="example">Open the measured study</button></div><div class="hero-aside"><b>3 locales</b><small>Paired intent classification · MASSIVE 1.0</small><b>0 uploads</b><small>Nothing leaves this computer.</small></div></section>
-<section class="section"><span class="eyebrow">Your decision</span><h2>Start a release review.</h2><p>Bring paired predictions and a launch policy. Calibration picks a threshold; a separate evaluation decides the gate. Use opaque case and group IDs, not personal information.</p><div class="columns"><div class="box"><h3>1. Choose the evidence</h3><label class="picker" id="drop"><strong id="filename">Drop a predictions file here</strong><span><span class="action">Browse files</span> or drag from your desktop</span><small>CSV or CSV.GZ · up to 8 MiB</small><input id="data" type="file" aria-label="Choose paired predictions CSV or CSV.GZ" accept=".csv,.gz"></label><p class="small"><a href="sample.csv.gz" download="paired.csv.gz">Download the example inputs</a> · <a href="policy.json" download="policy.json">Download the policy</a></p><details><summary>CSV columns and IDs</summary><p>One row per labelled case, two models on the same input. Use <code>calibration</code> or <code>evaluation</code> for the split. Rows from the same independent event share a group ID and cannot cross splits. Scores range from 0 to 1; higher means more confident. Choose score thresholds and protected slices before seeing evaluation results.</p><code>split, case_id, group_id, slice, truth, baseline, baseline_score, challenger, challenger_score</code></details></div><div class="box"><h3>2. Set your launch policy</h3><p class="hint">Set the real operating limits before scoring your holdout.</p><div class="form-grid"><label class="wide">Study name<input id="studyName" maxlength="80"></label><label>Wrong actions / 100<input id="errorLimit" type="number" min="0" max="100" step="any"></label><label>Reviews / 100<input id="reviewLimit" type="number" min="0" max="100" step="any"></label><label>Cost of one mistake<input id="wrongCost" type="number" min="0" step="any"></label><label>Cost of one review<input id="reviewCost" type="number" min="0" step="any"></label><label class="wide">Protected slices (comma-separated)<input id="segments" placeholder="Leave blank for overall only"></label></div><details><summary>Full launch policy · JSON</summary><p class="hint">Model names, incumbent threshold, selection grid, cost tolerance, confidence, and minimum independent groups.</p><label for="policy" class="sr">Full policy JSON</label><textarea id="policy" spellcheck="false">POLICY_HERE</textarea></details></div></div><div class="actions"><button id="run">Evaluate my study</button> <span id="status" role="status" aria-live="polite"></span></div><p id="result"></p></section></main><footer>Private local session. Stop it from the terminal with Ctrl+C. The last three packets remain available until the session closes.</footer><script>
-const $=s=>document.querySelector(s); const statusText=$('#status'); const results=$('#result');
-let chosenFile=null;
-const defs=[['#studyName',['study'],'text'],['#errorLimit',['limits','error_per_100'],'num'],['#reviewLimit',['limits','review_per_100'],'num'],['#wrongCost',['costs','wrong'],'num'],['#reviewCost',['costs','review'],'num'],['#segments',['required_slices'],'segments']];
-function fill(){try{const p=JSON.parse($('#policy').value);for(const [id,path,kind] of defs){const v=path.reduce((a,k)=>a[k],p);$(id).value=kind==='segments'?v.join(', '):v}}catch{/* keep last valid summary while editing raw JSON */}}
-for(const [id,path,kind] of defs){$(id).addEventListener('input',()=>{try{const p=JSON.parse($('#policy').value);let box=p;for(const k of path.slice(0,-1))box=box[k];const val=$(id).value;box[path.at(-1)]=kind==='segments'?val.split(',').map(x=>x.trim()).filter(Boolean):kind==='num'?(val===''?null:Number(val)):val;$('#policy').value=JSON.stringify(p,null,2);statusText.textContent=''}catch{statusText.textContent='Fix the full JSON policy before using the form.'}})}
-$('#policy').addEventListener('input',fill);fill();
-function pick(f){chosenFile=f||null;$('#filename').textContent=f?f.name:'Drop a predictions file here'}
-$('#data').addEventListener('change',()=>pick($('#data').files[0]));
-const drop=$('#drop');for(const evt of ['dragenter','dragover'])drop.addEventListener(evt,e=>{e.preventDefault();drop.classList.add('over')});drop.addEventListener('dragleave',()=>drop.classList.remove('over'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');pick(e.dataTransfer.files[0])});
-function base64(bytes){let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(str)}
-async function run(example){results.replaceChildren();statusText.textContent='Evaluating…';$('#run').disabled=$('#example').disabled=true;try{let payload={example:true};if(!example){const f=chosenFile||$('#data').files[0];if(!f)throw Error('Choose a paired CSV first.');if(f.size>8388608)throw Error('Studio accepts files up to 8 MiB. Use the CLI for larger inputs.');payload={gzip:f.name.toLowerCase().endsWith('.gz'),csv:base64(new Uint8Array(await f.arrayBuffer())),policy:$('#policy').value}}
-const res=await fetch('evaluate',{method:'POST',headers:{'Content-Type':'application/json','X-Switchproof-Session':'local'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw Error(data.error||'Review failed');statusText.textContent=data.decision.replaceAll('_',' ');const open=document.createElement('a'),zip=document.createElement('a');open.href=data.prefix+'report.html';open.textContent='Read the decision';zip.href=data.prefix+'packet.zip';zip.textContent='Save the complete packet';zip.download='switchproof-decision.zip';results.append(open,' · ',zip);open.focus()}catch(e){statusText.textContent=e.message}finally{$('#run').disabled=$('#example').disabled=false}}
-$('#example').onclick=()=>run(true);$('#run').onclick=()=>run(false);
-</script></html>"""
+
+STUDIO_CSS = """
+textarea {
+  width: 100%;
+  min-height: 280px;
+  padding: 13px;
+  background: #fafbf6;
+  color: #143935;
+  border: 1px solid #a5b7a9;
+  border-radius: 8px;
+  font: 13px/1.5 ui-monospace, Menlo, monospace;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-strong);
+  color: #f4fff7;
+  border: 1px solid var(--accent-strong);
+  border-radius: 9px;
+  padding: 10px 16px;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(0.95);
+}
+
+button:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+
+.hero button {
+  background: var(--aqua);
+  color: var(--ink);
+  border-color: var(--aqua);
+}
+
+.actions {
+  margin: 16px 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.picker {
+  position: relative;
+  display: grid;
+  place-content: center;
+  gap: 5px;
+  text-align: center;
+  min-height: 136px;
+  padding: 20px;
+  border: 1px dashed #709182;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #edf2e8;
+  cursor: pointer;
+}
+
+.picker:focus-within,
+.picker.over {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  background: #dceee3;
+}
+
+.picker strong {
+  font-size: 16px;
+}
+
+.picker small {
+  color: var(--muted);
+}
+
+.picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker .action {
+  color: #175f48;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 10px;
+}
+
+.form-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #425c50;
+}
+
+.form-grid label.wide {
+  grid-column: 1 / -1;
+}
+
+.form-grid input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #acbba9;
+  background: #fcfdf6;
+  color: var(--ink);
+  border-radius: 6px;
+  font: 15px system-ui;
+}
+
+.hint {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+"""
+
+STUDIO_BODY = """
+<section class="hero"><div><span class="eyebrow">Model release studio</span><h1>Should we switch?</h1><p>Compare two classifiers on the same cases. Find out what gets better, what gets worse, and whether the evidence clears your launch conditions.</p><button id="example" type="button">Open the measured study</button></div><div class="hero-aside"><b>3 locales</b><small>Paired intent classification · MASSIVE 1.0</small><b>0 uploads</b><small>Nothing leaves this computer.</small></div></section>
+<section class="section"><span class="eyebrow">Your decision</span><h2>Start a release review.</h2><p>Bring paired predictions and a launch policy. Calibration picks a threshold; a separate evaluation decides the gate. Use opaque case and group IDs, not personal information.</p><div class="columns"><div class="box"><h3>1. Choose the evidence</h3><label class="picker" id="drop"><strong id="filename">Drop a predictions file here</strong><span><span class="action">Browse files</span> or drag from your desktop</span><small>CSV or CSV.GZ · up to 8 MiB</small><input id="data" type="file" aria-label="Choose paired predictions CSV or CSV.GZ" accept=".csv,.gz"></label><p class="small"><a href="sample.csv.gz" download="paired.csv.gz">Download the example inputs</a> · <a href="policy.json" download="policy.json">Download the policy</a></p><details><summary>CSV columns and IDs</summary><p>One row per labelled case, two models on the same input. Use <code>calibration</code> or <code>evaluation</code> for the split. Rows from the same independent event share a group ID and cannot cross splits. Scores range from 0 to 1; higher means more confident. Choose score thresholds and protected slices before seeing evaluation results.</p><code>split, case_id, group_id, slice, truth, baseline, baseline_score, challenger, challenger_score</code></details></div><div class="box"><h3>2. Set your launch policy</h3><p class="hint">Set the real operating limits before scoring your holdout.</p><div class="form-grid"><label class="wide">Study name<input id="studyName" maxlength="80"></label><label>Wrong actions / 100<input id="errorLimit" type="number" min="0" max="100" step="any"></label><label>Reviews / 100<input id="reviewLimit" type="number" min="0" max="100" step="any"></label><label>Cost of one mistake<input id="wrongCost" type="number" min="0" step="any"></label><label>Cost of one review<input id="reviewCost" type="number" min="0" step="any"></label><label class="wide">Protected slices (comma-separated)<input id="segments" placeholder="Leave blank for overall only"></label></div><details><summary>Full launch policy · JSON</summary><p class="hint">Model names, incumbent threshold, selection grid, cost tolerance, confidence, and minimum independent groups.</p><label for="policy" class="sr">Full policy JSON</label><textarea id="policy" spellcheck="false">POLICY_HERE</textarea></details></div></div><div class="actions"><button id="run" type="button">Evaluate my study</button> <span id="status" class="status-banner" role="status" aria-live="polite"></span></div><p id="result"></p></section>
+"""
+
+STUDIO_SCRIPT = (
+    CLIENT_JS
+    + """
+const statusText = $('#status');
+const results = $('#result');
+let chosenFile = null;
+const defs = [
+  ['#studyName', ['study'], 'text'],
+  ['#errorLimit', ['limits', 'error_per_100'], 'num'],
+  ['#reviewLimit', ['limits', 'review_per_100'], 'num'],
+  ['#wrongCost', ['costs', 'wrong'], 'num'],
+  ['#reviewCost', ['costs', 'review'], 'num'],
+  ['#segments', ['required_slices'], 'segments'],
+];
+function fill() {
+  try {
+    const p = JSON.parse($('#policy').value);
+    for (const [id, path, kind] of defs) {
+      const v = path.reduce((a, k) => a[k], p);
+      $(id).value = kind === 'segments' ? v.join(', ') : v;
+    }
+  } catch {
+    /* keep last valid summary while editing raw JSON */
+  }
+}
+for (const [id, path, kind] of defs) {
+  $(id).addEventListener('input', () => {
+    try {
+      const p = JSON.parse($('#policy').value);
+      let box = p;
+      for (const k of path.slice(0, -1)) box = box[k];
+      const val = $(id).value;
+      box[path.at(-1)] = kind === 'segments'
+        ? val.split(',').map(x => x.trim()).filter(Boolean)
+        : kind === 'num'
+          ? (val === '' ? null : Number(val))
+          : val;
+      $('#policy').value = JSON.stringify(p, null, 2);
+      setStatus(statusText, '');
+    } catch {
+      setStatus(statusText, 'Fix the full JSON policy before using the form.', 'error');
+    }
+  });
+}
+$('#policy').addEventListener('input', fill);
+fill();
+function pick(f) {
+  chosenFile = f || null;
+  $('#filename').textContent = f ? f.name : 'Drop a predictions file here';
+}
+$('#data').addEventListener('change', () => pick($('#data').files[0]));
+const drop = $('#drop');
+for (const evt of ['dragenter', 'dragover']) {
+  drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.add('over'); });
+}
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  pick(e.dataTransfer.files[0]);
+});
+async function run(example) {
+  results.replaceChildren();
+  setStatus(statusText, 'Evaluating…', 'info');
+  $('#run').disabled = $('#example').disabled = true;
+  try {
+    let payload = { example: true };
+    if (!example) {
+      const f = chosenFile || $('#data').files[0];
+      if (!f) throw Error('Choose a paired CSV first.');
+      if (f.size > 8388608) throw Error('Studio accepts files up to 8 MiB. Use the CLI for larger inputs.');
+      payload = {
+        gzip: f.name.toLowerCase().endsWith('.gz'),
+        csv: toBase64(new Uint8Array(await f.arrayBuffer())),
+        policy: $('#policy').value,
+      };
+    }
+    const data = await postJson('evaluate', payload, 'Review failed');
+    const tone = data.decision === 'CANARY' ? 'ok' : data.decision === 'HOLD' ? 'error' : 'warn';
+    setStatus(statusText, data.decision.replaceAll('_', ' '), tone);
+    const open = document.createElement('a');
+    const zip = document.createElement('a');
+    open.href = data.prefix + 'report.html';
+    open.textContent = 'Read the decision';
+    zip.href = data.prefix + 'packet.zip';
+    zip.textContent = 'Save the complete packet';
+    zip.download = 'switchproof-decision.zip';
+    results.append(open, ' · ', zip);
+    open.focus();
+  } catch (e) {
+    setStatus(statusText, e.message, 'error');
+  } finally {
+    $('#run').disabled = $('#example').disabled = false;
+  }
+}
+$('#example').onclick = () => run(true);
+$('#run').onclick = () => run(false);
+"""
+)
+
+
+def studio_html(policy_text):
+    return page(
+        "Switchproof · Release studio",
+        STUDIO_BODY.replace("POLICY_HERE", escape(policy_text), 1),
+        lang="en",
+        extra_css=STUDIO_CSS,
+        skip_href="#main",
+        skip_label="Skip to release studio",
+        header_right='<nav aria-label="Workspaces" class="workspace-nav"><a href="routing/">Ticket routing</a><a href="reader/">Release docket</a><span class="meta">One-off studio</span></nav>',
+        footer="Private local session. Stop it from the terminal with Ctrl+C. The last three packets remain available until the session closes.",
+        script=STUDIO_SCRIPT,
+    )
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -102,12 +340,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         sample = files("switchproof").joinpath("sample")
         if route == "":
-            from html import escape
-
-            s = HTML.replace("CSS_HERE", CSS).replace(
-                "POLICY_HERE",
-                escape(sample.joinpath("policy.json").read_text(encoding="utf-8")),
-            )
+            s = studio_html(sample.joinpath("policy.json").read_text(encoding="utf-8"))
             self.send(200, s.encode(), "text/html; charset=utf-8")
             return
         if route in ("sample.csv.gz", "policy.json"):

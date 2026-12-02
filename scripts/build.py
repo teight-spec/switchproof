@@ -25,6 +25,7 @@ def build(target):
         "docket_cli.py",
         "docket_studio.py",
         "report.py",
+        "web.py",
         "studio.py",
         "studio_package.py",
         "routing.py",

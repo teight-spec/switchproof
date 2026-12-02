@@ -2,11 +2,97 @@
 
 from __future__ import annotations
 from html import escape as e
-from .report import CSS
 from .contracts import dump, sha
+from .web import CSS, fmt, fmt_range, page
 
 LOOK = """
-:root{--ink:#142c3b;--paper:#f3f5f5;--muted:#48606b;--line:#c6d1d6;--aqua:#c1e7f2}header{border-bottom-color:#becdd4}.hero{background:#143347}.hero p,.hero-aside small{color:#deedf2}.hero-aside{border-color:#618195}.eyebrow{color:#47657a}.hero .eyebrow{color:#b3d9ec}.hero h1{font-size:clamp(38px,5.9vw,69px)}.hero h1:lang(zh-CN){letter-spacing:-.01em}.card,.box{background:white}.strong-amber{background:#feecd0;border-left-color:#8c5524}.guidance p{margin:10px 0}.ribbon{display:inline-block;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:720;text-transform:uppercase;letter-spacing:.05em;background:#e4edf4;color:#2e4d5c;margin-top:7px}.totals b{font-size:30px;line-height:1.1;letter-spacing:-.04em}.break{display:block;font-size:13px;color:var(--muted)}.critical{background:#fdf0e4}.r-label{font-weight:640}.accent-text{color:#89441f}.nav a{color:#194e69}.ops-table caption{text-align:left;font-size:13px;color:var(--muted);padding:0 0 8px}.sources{word-break:break-word}.evidence-owner{margin-top:6px;font-size:14px;color:var(--muted)}.ops-nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.ops-proof{overflow-wrap:anywhere}.info{background:#dfeef3;border-left:3px solid #658e9e;padding:11px 15px;border-radius:0 7px 7px 0}.counts{font-weight:640;font-size:clamp(24px,4vw,42px)}:focus-visible{outline:3px solid #994e20;outline-offset:3px}
+:root {
+  --ink: #142c3b;
+  --paper: #f3f5f5;
+  --surface: #fff;
+  --muted: #48606b;
+  --line: #c6d1d6;
+  --aqua: #c1e7f2;
+  --accent: #194e69;
+  --focus: #994e20;
+}
+
+header {
+  border-bottom-color: #becdd4;
+}
+
+.hero {
+  background: #143347;
+}
+
+.hero p,
+.hero-aside small {
+  color: #deedf2;
+}
+
+.hero-aside {
+  border-color: #618195;
+}
+
+.eyebrow {
+  color: #47657a;
+}
+
+.hero .eyebrow {
+  color: #b3d9ec;
+}
+
+.hero h1 {
+  font-size: clamp(36px, 5.8vw, 68px);
+}
+
+.strong-amber {
+  background: #feecd0;
+  border-left-color: #8c5524;
+}
+
+.guidance p {
+  margin: 10px 0;
+}
+
+.critical {
+  background: #fdf0e4;
+}
+
+.r-label {
+  font-weight: 600;
+}
+
+.ops-table caption {
+  text-align: left;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 0 8px;
+}
+
+.evidence-owner {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.ops-nav {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ops-proof {
+  overflow-wrap: anywhere;
+}
+
+.info {
+  background: #dfeef3;
+  border-left: 3px solid #658e9e;
+  padding: 11px 15px;
+  border-radius: 0 7px 7px 0;
+}
 """
 LABEL = {
     "wrong_per_100": ("Wrong automatic routes", "自动错分"),
@@ -26,12 +112,8 @@ LANG_STATUS = {
 }
 
 
-def fmt(x):
-    return "—" if x is None else f"{x:,.2f}"
-
-
 def span(a, b):
-    return fmt(a) if a == b else f"{fmt(a)}–{fmt(b)}"
+    return fmt_range(a, b, sep="–")
 
 
 def best_load(d):
@@ -184,7 +266,7 @@ def render(d, chinese=False):
         cl = "divider" if previous != scope else ""
         prev = e(scope or t("All tickets", "全体工单")) if cl else ""
         gates.append(
-            f'<tr class="{cl}"><td>{prev}</td><td>{LABEL[g["metric"]][i]}</td><td class="num">{span(g["observed_low"], g["observed_high"])}</td><td class="num">{span(g["low"], g["high"])}</td><td class="num">{fmt(g["cap"])}</td><td class="num">{g["groups"]:,}</td><td><span class="status {g["status"]}">{LANG_STATUS[g["status"]][i]}</span></td></tr>'
+            f'<tr class="{cl}"><td class="rowscope">{prev}</td><td>{LABEL[g["metric"]][i]}</td><td class="num">{span(g["observed_low"], g["observed_high"])}</td><td class="num">{span(g["low"], g["high"])}</td><td class="num">{fmt(g["cap"])}</td><td class="num">{g["groups"]:,}</td><td><span class="status {g["status"]}">{LANG_STATUS[g["status"]][i]}</span></td></tr>'
         )
         previous = scope
     errors = "".join(
@@ -211,14 +293,24 @@ def render(d, chinese=False):
     fixture = (
         f'<p class="notice">{e(d["provenance"])}</p>' if d.get("provenance") else ""
     )
-    return f'''<!doctype html><html lang="{loc}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(p["study"])} · Switchproof</title><style>{CSS}{LOOK}</style><body><a class="sr skip" href="#main">{t("Skip to the decision", "跳至结论")}</a><header><span class="wordmark"><span class="mark" aria-hidden="true">⇄</span>Switchproof</span><span class="meta">{t("Ticket routing / 3.0", "工单路由 / 3.0")}</span></header><main id="main" tabindex="-1">
+    body = f'''
 <section class="hero"><div><span class="eyebrow">{e(p["study"])}</span><h1>{headline}</h1><p>{e(p["incumbent"]["version"])} → {e(p["candidate"]["version"])}</p><span class="pill {main_class}">{d["decision"].replace("_", " ")}</span> <span class="pill uncertain">{origin}</span></div><div class="hero-aside"><b>{n["attempts"]:,}</b><small>{t("attempted tickets, including missing outputs", "次尝试，含缺失结果")}</small><b>{ar:,} → {br:,}</b><small>{t("tickets sent to a human", "交由人工复核的次数")}</small></div></section>
 <nav class="nav" aria-label="{t("Report sections", "报告目录")}"><a href="#move">{t("Next step", "下一步")}</a><a href="#staff">{t("Staffing", "人工容量")}</a><a href="#confidence">{t("Routing evidence", "误分证据")}</a><a href="#audit">{t("Audit handoff", "审定交接")}</a><a href="#pin">{t("Receipt", "回执")}</a><a lang="{t("zh-CN", "en")}" href="{t("review.zh.html", "review.html")}">{t("中文", "English")}</a></nav>
 <section class="section guidance" id="move"><span class="eyebrow">01 / {t("The change ticket", "变更决策")}</span><h2>{t("What should the owner do?", "负责人下一步做什么？")}</h2><p class="notice strong-amber">{next_move}</p><p class="evidence-owner">{t("Owner role", "负责角色")}: {e(p["owner_role"])} · {t("Decision support only. Never a deployment.", "仅用于决策，不会部署。")}</p>{fixture}</section>
 <section class="section" id="staff"><span class="eyebrow">02 / {t("Physical workload", "实际工作量口径")}</span><h2>{t("Compare shifts, not just the total.", "不能只看合计，要看每个班次。")}</h2><p>{t("Each team’s review minutes equal its physical referrals times the declared minutes per review. The net budget excludes ordinary backlog; leftover time elsewhere does not rescue this block.", "每组人工分钟 = 本班需转人工次数 × 单次时长。可用分钟是扣除日常工作的余量，不能用别班或别组的空闲时间抵消。")}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable staffing table", "可滚动班表")}"><table class="ops-table"><caption>{t("Counterfactual load on recorded arrivals; no wait-time or throughput forecast.", "只回放这批工单到达时的反事实负载，不预测等待时间或处理速度。")}</caption><thead><tr><th>{t("Block", "班次")}</th><th>{t("Review team", "人工组")}</th><th class="num">{t("Attempts", "尝试")}</th><th class="num">{t("Incumbent reviews / min", "原方案 次 / 分")}</th><th class="num">{t("Candidate reviews / min", "候选 次 / 分")}</th><th class="num">{t("Net min", "净分钟")}</th><th class="num">{t("Shortfall", "缺口")}</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div><p class="small muted">{t("Fallback includes explicit referrals and all unavailable outputs. Staff spend due to repairing wrong automatic routes is excluded from this staffing table and accounted for only by the declared consequence cost.", "转人工含明确复核和不可用结果。本表不含补救错分的人工，错分只按设定的后果成本估计。")}</p></section>
 <section class="section" id="confidence"><span class="eyebrow">03 / {t("Trusted outcomes", "审定结果")}</span><h2>{t("When do we know enough?", "什么时候证据够？")}</h2><p class="info">{wrong_comparison}</p><p>{n["audited"]:,} {t("audited", "已审定")} · {n["unknown"]:,} {t("unknown", "未知")} · {n["source_groups"]:,} {t("declared source groups", "个声明来源组")}.</p><p>{t("Unreviewed truth does not default to correct. Both observed possibilities and simultaneous bounds use the same attempted tickets. Capacity above uses actual row counts; this table weights source groups equally.", "未审定不当作正确。观察范围和同时区间都含完整尝试。上面的人审容量按实际行数；此处按来源组等权。")}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable outcome table", "可滚动指标表")}"><table><thead><tr><th>{t("Scope", "范围")}</th><th>{t("Per 100", "每百例")}</th><th class="num">{t("Observed range", "观察范围")}</th><th class="num">{t("Simultaneous bounds", "同时区间")}</th><th class="num">{t("Cap ≤", "上限 ≤")}</th><th class="num">{t("Groups", "来源组")}</th><th>{t("Decision", "判定")}</th></tr></thead><tbody>{"".join(gates)}</tbody></table></div><p class="small muted">{t("Assumed cost per wrong automatic route", "一次自动错分的假定成本")}: {p["cost"]["wrong_route"]}; {t("per referral", "一次人工复核")}: {p["cost"]["review"]} {e(p["cost"]["unit"])}. {t("Not observed savings.", "不是实际节省。")}</p></section>
-<section class="section" id="audit"><span class="eyebrow">04 / {t("Hand off", "交接")}</span><h2>{t("Start with these newly wrong routes.", "先查这些新增错分。")}</h2><p>{t("These are audited cases where the candidate automatically routed a ticket wrong and the incumbent either referred or got it right. Never infer errors for unadjudicated tickets.", "仅列已审定案例：候选自动错分，而原方案原本转人工或分对。未审定的工单不会被强行认定为错。")}</p><div class="scroll" tabindex="0"><table><tr><th>{t("Review team", "人工组")}</th><th>{t("Audited destination", "审定目的组")}</th><th>{t("Candidate route", "候选分组")}</th><th class="num">{t("Tickets", "数量")}</th></tr>{errors}</table></div><p class="notice">{source_note}</p></section>
-<section class="section ops-proof" id="pin"><span class="eyebrow">05 / {t("Operator receipt", "操作回执")}</span><h2>{t("Keep the exact version and staffing plan.", "保留同一版本和班表。")}</h2><p>{t("Lock SHA-256", "冻结摘要")} <code>{d["lock_sha256"]}</code></p><p>{t("A matching digest binds the declared policy and bytes, not who approved them or when somebody first saw the labels. Intervals assume independently representative groups; a rehearsal, desk assignment, or simulated budget is not actual traffic.", "摘要绑定声明的政策与输入字节，不证明谁授权或何时看过标签。区间假定来源组独立且具代表性；回放和模拟班表不代表实际流量。")}</p><a href="decision.json">{t("Machine-readable summary", "机器可读摘要")}</a> · <a href="DATA-NOTICE.txt">{t("Data notice", "数据来源")}</a></section></main><footer>{t("Switchproof · Your evidence stays local", "Switchproof · 仅本机处理证据")}</footer></body></html>'''
+<section class="section" id="audit"><span class="eyebrow">04 / {t("Hand off", "交接")}</span><h2>{t("Start with these newly wrong routes.", "先查这些新增错分。")}</h2><p>{t("These are audited cases where the candidate automatically routed a ticket wrong and the incumbent either referred or got it right. Never infer errors for unadjudicated tickets.", "仅列已审定案例：候选自动错分，而原方案原本转人工或分对。未审定的工单不会被强行认定为错。")}</p><div class="scroll" tabindex="0" aria-label="{t("Newly wrong routes table", "新增错分案例表")}"><table><thead><tr><th>{t("Review team", "人工组")}</th><th>{t("Audited destination", "审定目的组")}</th><th>{t("Candidate route", "候选分组")}</th><th class="num">{t("Tickets", "数量")}</th></tr></thead><tbody>{errors}</tbody></table></div><p class="notice">{source_note}</p></section>
+<section class="section ops-proof" id="pin"><span class="eyebrow">05 / {t("Operator receipt", "操作回执")}</span><h2>{t("Keep the exact version and staffing plan.", "保留同一版本和班表。")}</h2><p>{t("Lock SHA-256", "冻结摘要")} <code>{e(str(d["lock_sha256"]))}</code></p><p>{t("A matching digest binds the declared policy and bytes, not who approved them or when somebody first saw the labels. Intervals assume independently representative groups; a rehearsal, desk assignment, or simulated budget is not actual traffic.", "摘要绑定声明的政策与输入字节，不证明谁授权或何时看过标签。区间假定来源组独立且具代表性；回放和模拟班表不代表实际流量。")}</p><a href="decision.json">{t("Machine-readable summary", "机器可读摘要")}</a> · <a href="DATA-NOTICE.txt">{t("Data notice", "数据来源")}</a></section>'''
+    return page(
+        f'{e(p["study"])} · Switchproof',
+        body,
+        lang=loc,
+        extra_css=LOOK,
+        skip_href="#main",
+        skip_label=t("Skip to the decision", "跳至结论"),
+        header_right=f'<span class="meta">{t("Ticket routing / 3.0", "工单路由 / 3.0")}</span>',
+        footer=t("Switchproof · Your evidence stays local", "Switchproof · 仅本机处理证据"),
+    )
 
 
 def report(d, attribution):
