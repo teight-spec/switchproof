@@ -1,5 +1,8 @@
 name: Release evidence
 on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -22,6 +25,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
       - run: python scripts/build.py
+      - run: |
+          python scripts/build.py dist/switchproof-repeat.pyz
+          python -c "import hashlib, pathlib; a=hashlib.sha256(pathlib.Path('dist/switchproof.pyz').read_bytes()).hexdigest(); b=hashlib.sha256(pathlib.Path('dist/switchproof-repeat.pyz').read_bytes()).hexdigest(); assert a == b, (a, b)"
+          python -c "import pathlib; pathlib.Path('dist/switchproof-repeat.pyz').unlink()"
       - run: python dist/switchproof.pyz example --out packet
       - run: python dist/switchproof.pyz verify packet --policy switchproof/sample/policy.json --data switchproof/sample/paired.csv.gz
       - run: python scripts/check_reference.py packet

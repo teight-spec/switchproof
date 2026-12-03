@@ -22,6 +22,21 @@ from .studio_package import zipped
 
 BODY_LIMIT = 12 * 1024 * 1024
 FILE_LIMIT = 8 * 1024 * 1024
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".zip": "application/zip",
+    ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json",
+    ".txt": "text/plain; charset=utf-8",
+}
+
+
+def _cache_put(store, lock, key, value, limit=3):
+    with lock:
+        store[key] = value
+        store.move_to_end(key)
+        while len(store) > limit:
+            store.popitem(last=False)
 
 STUDIO_CSS = """
 textarea {
@@ -370,15 +385,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             if name in packet:
-                kinds = {
-                    "report.html": "text/html; charset=utf-8",
-                    "decision.zh.html": "text/html; charset=utf-8",
-                    "decision.json": "application/json",
-                    "manifest.json": "application/json",
-                    "changes.csv": "text/csv; charset=utf-8",
-                    "DATA-NOTICE.txt": "text/plain; charset=utf-8",
-                }
-                self.send(200, packet[name], kinds[name])
+                self.send(200, packet[name], CONTENT_TYPES[Path(name).suffix])
                 return
         self.send(
             404,
@@ -414,11 +421,7 @@ class Handler(BaseHTTPRequestHandler):
     def docket_post(self, req):
         doc, data = docket_studio.browser_study(req)
         key = sha(data["summary.json"])[:24]
-        with self.server.packet_lock:
-            self.server.dockets[key] = (doc, data)
-            self.server.dockets.move_to_end(key)
-            while len(self.server.dockets) > 3:
-                self.server.dockets.popitem(last=False)
+        _cache_put(self.server.dockets, self.server.packet_lock, key, (doc, data))
         self.send(
             200,
             json.dumps(
@@ -436,19 +439,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, b'{"error":"Review expired. Reopen the study."}')
             return
         name = parts[2]
-        kinds = {
-            ".html": "text/html; charset=utf-8",
-            ".zip": "application/zip",
-            ".csv": "text/csv; charset=utf-8",
-            ".json": "application/json",
-            ".txt": "text/plain; charset=utf-8",
-        }
         download = (
             'attachment; filename="' + name + '"'
             if name.endswith((".zip", ".csv"))
             else None
         )
-        self.send(200, files[name], kinds[Path(name).suffix], download)
+        self.send(200, files[name], CONTENT_TYPES[Path(name).suffix], download)
 
     def routing_post(self, route, req):
         if route == "routing/inspect-brief":
@@ -483,11 +479,7 @@ class Handler(BaseHTTPRequestHandler):
             doc, shared, private = routing_io.browser_assess(req)
         key = sha(shared["decision.json"])[:24]
         data = shared | private | {"shareable-brief.zip": zipped(shared)}
-        with self.server.packet_lock:
-            self.server.routing_packets[key] = data
-            self.server.routing_packets.move_to_end(key)
-            while len(self.server.routing_packets) > 3:
-                self.server.routing_packets.popitem(last=False)
+        _cache_put(self.server.routing_packets, self.server.packet_lock, key, data)
         self.send(
             200,
             json.dumps(
@@ -566,11 +558,7 @@ class Handler(BaseHTTPRequestHandler):
                     pol.write_bytes(req["policy"].encode())
                 r, packet = compute(pol, data)
             key = sha(packet["manifest.json"])[:24]
-            with self.server.packet_lock:
-                self.server.packets[key] = packet
-                self.server.packets.move_to_end(key)
-                while len(self.server.packets) > 3:
-                    self.server.packets.popitem(last=False)
+            _cache_put(self.server.packets, self.server.packet_lock, key, packet)
             self.send(
                 200,
                 json.dumps(

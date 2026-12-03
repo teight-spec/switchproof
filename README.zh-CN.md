@@ -27,3 +27,12 @@ Windows 用 `py -3 switchproof.pyz studio`。点 **Open staffing case**，再点
 [导入和操作](docs/ROUTING-INPUTS.md) · [什么时候值得用，什么时候不值得](docs/ROUTING-THESIS.md) · [复现实验](studies/banking-routing/README.md) · [English](README.md)
 
 原 [1.0 单次比较](docs/ONE-OFF.zh-CN.md)、[2.0 影子档案](docs/DOCKET-README.zh-CN.md) 保留。
+
+### 本地源码运行与验证
+
+```sh
+python3 -m switchproof studio
+python3 -m unittest discover -s tests -v
+python3 scripts/build.py
+python3 scripts/check_routing_cli.py dist/switchproof.pyz
+```

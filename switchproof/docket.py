@@ -12,6 +12,8 @@ from .contracts import (
     dump,
     keys,
     load_study,
+    HEX_DIGEST as DIGEST,
+    literal_digest,
     number,
     parse_json,
     read_limited,
@@ -34,7 +36,6 @@ from .shadow import (
 ROOT = "launch.lock.json"
 EVENT_LIMIT = 16 * 1024 * 1024
 TOTAL_DOCKET_CASES = 400_000
-DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 EVENT_FILE = re.compile(r"([0-9]{4})\.json\Z")
 ORIGINS = {
     "shadow": "Declared shadow evidence",
@@ -68,14 +69,6 @@ METRIC_KEYS = (
     "high",
     "state",
 )
-
-
-def literal_digest(value, where):
-    if not isinstance(value, str) or not DIGEST.fullmatch(value):
-        raise Invalid(
-            f"{where}: supply the SHA-256 pinned independently (64 lowercase hex characters)"
-        )
-    return value
 
 
 def leaf(path, size):

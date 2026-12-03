@@ -12,13 +12,14 @@ from .contracts import (
     MAX_BYTES,
     dump,
     keys,
+    literal_digest,
     number,
     parse_json,
     read_limited,
     safe_text,
     sha,
+    to_csv,
 )
-from .docket import literal_digest
 from .shadow import Moments, loss_range, read_table, parsed_float, canonical_time
 from .bundle import rounded
 
@@ -381,14 +382,6 @@ def cost_limits(plan):
         "baseline_fee": 0.0,
         "challenger_fee": 0.0,
     }
-
-
-def to_csv(header, rows):
-    buf = io.StringIO(newline="")
-    w = csv.writer(buf, lineterminator="\n")
-    w.writerow(header)
-    w.writerows(rows)
-    return buf.getvalue().encode()
 
 
 def classify_review(loads, gates, audited):

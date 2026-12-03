@@ -1,10 +1,10 @@
 """Two-phase protocol: no evaluation file accepted until an immutable lock exists."""
 
 from __future__ import annotations
-import re
 from . import V1_RECEIPT_VERSION as __version__
 from .bundle import packet
 from .contracts import (
+    HEX_DIGEST as HEX,
     MAX_ROWS,
     Invalid,
     dump,
@@ -14,10 +14,10 @@ from .contracts import (
     policy_from,
     read_limited,
     sha,
+    write_exclusive,
 )
 from .engine import choose
 
-HEX = re.compile(r"[0-9a-f]{64}\Z")
 CHOICE = (
     "threshold",
     "delta_cost_per_100",
@@ -52,9 +52,7 @@ def make_lock(policy_path, dev_path):
 def freeze(policy_path, dev_path, target):
     blob = make_lock(policy_path, dev_path)
     # Exclusive creation avoids rewriting a previous precommit receipt.
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("xb") as f:
-        f.write(blob)
+    write_exclusive(target, blob)
     return sha(blob)
 
 

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from .bundle import save_new
-from .contracts import dump, read_limited, sha
+from .contracts import dump, read_limited, sha, write_exclusive
 from .routing import create_lock, adapt_ticket_ids, TIME_FIELDS
 from .routing_intake import plain_text, preflight
 from .routing_handoff import inspect_path, print_claim
@@ -165,9 +165,7 @@ def dispatch(a):
         return 0 if review["status"] == "READY_TO_FREEZE" else 1
     if job == "prepare":
         raw = create_lock(a.policy, a.staffing, a.tickets, a.incumbent, a.candidate)
-        a.out.parent.mkdir(parents=True, exist_ok=True)
-        with a.out.open("xb") as f:
-            f.write(raw)
+        write_exclusive(a.out, raw)
         print(sha(raw))
         return 0
     raw = read_limited(a.lock, 262144)

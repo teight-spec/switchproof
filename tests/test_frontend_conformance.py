@@ -71,6 +71,17 @@ class FrontendConformance(unittest.TestCase):
             self.assertIn('name="viewport"', html, f"{name} missing viewport meta")
             self.assertNotIn("https://", html, f"{name} should not embed external URLs")
 
+    def test_build_allowlist_covers_every_package_module(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "switchproof_build_script", ROOT / "scripts" / "build.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        actual = {p.name for p in PACKAGE.glob("*.py")}
+        self.assertEqual(set(mod.PYTHON_MODULES), actual)
+
 
 if __name__ == "__main__":
     unittest.main()

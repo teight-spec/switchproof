@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from . import docket
 from .assembly import assemble
-from .contracts import dump, read_limited
+from .contracts import dump, read_limited, write_exclusive
 from .bundle import save_new
 from .docket_view import packet, summary
 from .docket_io import assets, archive, fixture, STUDY, bundled_reference
@@ -140,8 +140,7 @@ def dispatch(a):
     if job == "archive":
         blob = archive(a.folder, state, attribution)
         # Exclusive creation; an older reader copy is never overwritten.
-        with a.out.open("xb") as out:
-            out.write(blob)
+        write_exclusive(a.out, blob)
         print(a.out)
         return 0
     checked = a.exports is not None

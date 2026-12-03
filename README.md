@@ -34,7 +34,7 @@ Requires Python 3.10+, no service, package install or API key.
 python3 switchproof.pyz studio
 ```
 
-Windows: `py -3 switchproof.pyz studio`. Source checkout: `python3 -m switchproof studio`.
+Windows: `py -3 switchproof.pyz studio`. From source: `python3 -m switchproof studio` (or `pip install -e .` to install the `switchproof` CLI command).
 Open the staffing case, or select your own exports. For an installation-free
 look, [download the routing brief](https://github.com/teight-spec/switchproof/releases/latest/download/routing-reviews.zip)
 and open `constrained/review.zh.html` or `constrained/review.html`.
@@ -42,7 +42,9 @@ and open `constrained/review.zh.html` or `constrained/review.html`.
 Before freezing your inputs, use **Check exports** (CLI: `routing preflight`).
 It names the file owners to go back to, shows which attempts have receipts on
 one or both sides, and distinguishes declared errors from missing rows. It does
-not read audits or give clearance to deploy.
+not read audits or give clearance to deploy. Recipients can also inspect a
+received shareable ZIP without original ticket exports using **Review a
+received brief** (CLI: `routing inspect-brief`).
 
 ## Who should use this?
 

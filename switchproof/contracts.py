@@ -7,11 +7,13 @@ import hashlib
 import io
 import json
 import math
+import re
 import zlib
 from dataclasses import dataclass
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 100_000
+HEX_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 FIELDS = (
     "split",
     "case_id",
@@ -45,6 +47,28 @@ class Row:
 
 def sha(blob):
     return hashlib.sha256(blob).hexdigest()
+
+
+def literal_digest(value, where):
+    if not isinstance(value, str) or not HEX_DIGEST.fullmatch(value):
+        raise Invalid(
+            f"{where}: supply the SHA-256 pinned independently (64 lowercase hex characters)"
+        )
+    return value
+
+
+def to_csv(header, rows):
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows(rows)
+    return buf.getvalue().encode()
+
+
+def write_exclusive(path, blob):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as out:
+        out.write(blob)
 
 
 def dump(obj):
