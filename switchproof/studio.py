@@ -385,7 +385,11 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             if name in packet:
-                self.send(200, packet[name], CONTENT_TYPES[Path(name).suffix])
+                self.send(
+                    200,
+                    packet[name],
+                    CONTENT_TYPES.get(Path(name).suffix, "application/octet-stream"),
+                )
                 return
         self.send(
             404,
@@ -444,7 +448,12 @@ class Handler(BaseHTTPRequestHandler):
             if name.endswith((".zip", ".csv"))
             else None
         )
-        self.send(200, files[name], CONTENT_TYPES[Path(name).suffix], download)
+        self.send(
+            200,
+            files[name],
+            CONTENT_TYPES.get(Path(name).suffix, "application/octet-stream"),
+            download,
+        )
 
     def routing_post(self, route, req):
         if route == "routing/inspect-brief":

@@ -98,7 +98,7 @@ def choose(rows, p):
         key=lambda a: (
             not a["eligible"],
             a["max_operational_excess"],
-            a["delta_cost_per_100"],
+            float("inf") if a["delta_cost_per_100"] is None else a["delta_cost_per_100"],
             a["threshold"],
         ),
     )
@@ -239,7 +239,9 @@ def analyze(rows, p, sealed=None):
     for multiplier in (0.5, 1.0, 2.0):
         costs = {**c, "wrong": c["wrong"] * multiplier}
         vs = [observation(v, costs)[0] for v in rate_global]
-        sensitivity.append({"wrong_cost": costs["wrong"], "delta_per_100": fmean(vs)})
+        sensitivity.append(
+            {"wrong_cost": costs["wrong"], "delta_per_100": fmean(vs) if vs else None}
+        )
     ledger = []
     transitions = Counter()
     raw_right = [0, 0]
@@ -313,8 +315,8 @@ def analyze(rows, p, sealed=None):
         ],
         "transitions": {a: {b: transitions[(a, b)] for b in LABELS} for a in LABELS},
         "unthresholded_row_accuracy": {
-            "baseline": raw_right[0] / len(test),
-            "challenger": raw_right[1] / len(test),
+            "baseline": raw_right[0] / len(test) if test else None,
+            "challenger": raw_right[1] / len(test) if test else None,
         },
         "changed_rows": len(ledger),
         "not_gated_slices": sorted(
