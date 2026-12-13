@@ -137,140 +137,113 @@ def planning_n(values, lo, hi, cap, log_term, min_groups):
     return left - n
 
 
-def analyze(rows, p, sealed=None):
-    dev = [r for r in rows if r.split == "calibration"]
-    test = [r for r in rows if r.split == "evaluation"]
-    if sealed is None:
-        win, choices = choose(dev, p)
-        calibration_counts = {"rows": len(dev), "groups": len({r.group for r in dev})}
-    else:
-        win, choices = sealed["winner"], sealed["choices"]
-        calibration_counts = {
-            "rows": len(sealed["case_keys"]),
-            "groups": len(sealed["group_keys"]),
-        }
-    tb = win["threshold"]
-    ta = p["baseline_threshold"]
+def _classify_gate_bounds(values, low, high, cap, log_term, min_groups):
+    n = len(values)
+    lo, hi = interval(values, low, high, log_term)
+    if n < min_groups:
+        return lo, hi, "thin", min_groups - n
+    if lo > cap:
+        return lo, hi, "fail", None
+    if hi <= cap:
+        return lo, hi, "pass", None
+    return lo, hi, "uncertain", planning_n(values, low, high, cap, log_term, min_groups)
+
+
+def _summarize_population(scope, part, ta, tb, p, bounds, log_term):
     c = p["costs"]
-    count = 3 * (1 + len(p["required_slices"]))
-    # Two one-sided bounds per gate; union bound across all predeclared gates.
-    lt = log(4 * count / (1 - p["confidence"]))
-    mx = max(c["wrong"], c["review"])
-    fee = c["challenger_fee"] - c["baseline_fee"]
-    bounds = [((fee - mx) * 100, (fee + mx) * 100), (0, 100), (0, 100)]
+    vs = group_rates(part, ta, tb)
+    n = len(vs)
+    vals = values_for(vs, c)
     gates = []
-    summaries = []
-    sensitivity = []
-    rate_global = None
-    for s, part in parts(test, p["required_slices"]):
-        vs = group_rates(part, ta, tb)
-        n = len(vs)
-        if s is None:
-            rate_global = vs
-        vals = values_for(vs, c)
-        for j, k in enumerate(METRICS):
-            a = vals[j]
-            low, high = bounds[j]
-            cap = p["limits"][k]
-            lo, hi = interval(a, low, high, lt)
-            mean = fmean(a) if a else None
-            if n < p["minimum_groups"]:
-                status = "thin"
-            elif lo > cap:
-                status = "fail"
-            elif hi <= cap:
-                status = "pass"
-            else:
-                status = "uncertain"
-            more = None
-            if status == "thin":
-                more = p["minimum_groups"] - n
-            elif status == "uncertain":
-                more = planning_n(a, low, high, cap, lt, p["minimum_groups"])
-            gates.append(
-                {
-                    "scope": s,
-                    "metric": k,
-                    "point": mean,
-                    "low": lo,
-                    "high": hi,
-                    "cap": cap,
-                    "groups": n,
-                    "status": status,
-                    "planning_additional_groups": more,
-                }
-            )
-        if vs:
-            aw, ar, bw, br = (100 * fmean(x) for x in zip(*vs))
-            summaries.append(
-                {
-                    "scope": s,
-                    "rows": len(part),
-                    "groups": n,
-                    "base_wrong": aw,
-                    "base_review": ar,
-                    "cand_wrong": bw,
-                    "cand_review": br,
-                    "base_cost": c["baseline_fee"] * 100
-                    + aw * c["wrong"]
-                    + ar * c["review"],
-                    "cand_cost": c["challenger_fee"] * 100
-                    + bw * c["wrong"]
-                    + br * c["review"],
-                }
-            )
-        else:
-            summaries.append({"scope": s, "rows": 0, "groups": 0})
-    failures = [g for g in gates if g["status"] == "fail"]
-    unresolved = [g for g in gates if g["status"] in ("uncertain", "thin")]
+    for j, metric in enumerate(METRICS):
+        series = vals[j]
+        low, high = bounds[j]
+        cap = p["limits"][metric]
+        lo, hi, status, more = _classify_gate_bounds(
+            series, low, high, cap, log_term, p["minimum_groups"]
+        )
+        gates.append(
+            {
+                "scope": scope,
+                "metric": metric,
+                "point": fmean(series) if series else None,
+                "low": lo,
+                "high": hi,
+                "cap": cap,
+                "groups": n,
+                "status": status,
+                "planning_additional_groups": more,
+            }
+        )
+    if not vs:
+        return gates, {"scope": scope, "rows": 0, "groups": 0}, vs
+    aw, ar, bw, br = (100 * fmean(x) for x in zip(*vs))
+    summary = {
+        "scope": scope,
+        "rows": len(part),
+        "groups": n,
+        "base_wrong": aw,
+        "base_review": ar,
+        "cand_wrong": bw,
+        "cand_review": br,
+        "base_cost": c["baseline_fee"] * 100 + aw * c["wrong"] + ar * c["review"],
+        "cand_cost": c["challenger_fee"] * 100 + bw * c["wrong"] + br * c["review"],
+    }
+    return gates, summary, vs
+
+
+def _classify_release(win, gates):
     reason = None
     if not win["sufficient"]:
         reason = "The calibration split lacks enough independent groups for a required population."
     elif not win["eligible"]:
-        reason = (
-            "No calibration threshold satisfied the agreed error and review limits."
-        )
-    if failures or (reason and win["sufficient"]):
-        decision = "HOLD"
-    elif unresolved or reason:
-        decision = "MORE_EVIDENCE"
-    else:
-        decision = "CANARY"
-    for multiplier in (0.5, 1.0, 2.0):
-        costs = {**c, "wrong": c["wrong"] * multiplier}
-        vs = [observation(v, costs)[0] for v in rate_global]
-        sensitivity.append(
-            {"wrong_cost": costs["wrong"], "delta_per_100": fmean(vs) if vs else None}
-        )
+        reason = "No calibration threshold satisfied the agreed error and review limits."
+
+    has_fail = any(g["status"] == "fail" for g in gates)
+    if has_fail or (reason and win["sufficient"]):
+        return "HOLD", reason
+    if reason or any(g["status"] in ("uncertain", "thin") for g in gates):
+        return "MORE_EVIDENCE", reason
+    return "CANARY", None
+
+
+def _record_new_error(r, a, b, changes, traces):
+    if b != "wrong" or a == "wrong":
+        return
+    key = (r.segment, r.truth, r.b)
+    changes[key] += 1
+    if key in traces:
+        return
+    traces[key] = {
+        "case_id": r.case,
+        "group_id": r.group,
+        "slice": r.segment,
+        "truth": r.truth,
+        "baseline": r.a,
+        "challenger": r.b,
+        "baseline_score": r.a_score,
+        "challenger_score": r.b_score,
+        "baseline_action": a,
+        "challenger_action": b,
+    }
+
+
+def _collect_eval_traces(test, ta, tb, c):
     ledger = []
     transitions = Counter()
     raw_right = [0, 0]
     changes = Counter()
     traces = {}
     loss = {"correct": 0, "wrong": c["wrong"], "review": c["review"]}
+    fee_delta = c["challenger_fee"] - c["baseline_fee"]
+
     for r in sorted(test, key=lambda x: x.case):
         a = outcome(r.a, r.a_score, r.truth, ta)
         b = outcome(r.b, r.b_score, r.truth, tb)
         transitions[(a, b)] += 1
         raw_right[0] += r.a == r.truth
         raw_right[1] += r.b == r.truth
-        if b == "wrong" and a != "wrong":
-            key = (r.segment, r.truth, r.b)
-            changes[key] += 1
-            if key not in traces:
-                traces[key] = {
-                    "case_id": r.case,
-                    "group_id": r.group,
-                    "slice": r.segment,
-                    "truth": r.truth,
-                    "baseline": r.a,
-                    "challenger": r.b,
-                    "baseline_score": r.a_score,
-                    "challenger_score": r.b_score,
-                    "baseline_action": a,
-                    "challenger_action": b,
-                }
-
+        _record_new_error(r, a, b, changes, traces)
         if (a, r.a) != (b, r.b):
             ledger.append(
                 [
@@ -284,11 +257,64 @@ def analyze(rows, p, sealed=None):
                     b,
                     r.a_score,
                     r.b_score,
-                    round(
-                        loss[b] - loss[a] + c["challenger_fee"] - c["baseline_fee"], 9
-                    ),
+                    round(loss[b] - loss[a] + fee_delta, 9),
                 ]
             )
+    return ledger, transitions, raw_right, changes, traces
+
+
+def analyze(rows, p, sealed=None):
+    dev = [r for r in rows if r.split == "calibration"]
+    test = [r for r in rows if r.split == "evaluation"]
+    if sealed is None:
+        win, choices = choose(dev, p)
+        calibration_counts = {"rows": len(dev), "groups": len({r.group for r in dev})}
+    else:
+        win, choices = sealed["winner"], sealed["choices"]
+        calibration_counts = {
+            "rows": len(sealed["case_keys"]),
+            "groups": len(sealed["group_keys"]),
+        }
+
+    tb = win["threshold"]
+    ta = p["baseline_threshold"]
+    c = p["costs"]
+    count = 3 * (1 + len(p["required_slices"]))
+    # Two one-sided bounds per gate; union bound across all predeclared gates.
+    lt = log(4 * count / (1 - p["confidence"]))
+    mx = max(c["wrong"], c["review"])
+    fee = c["challenger_fee"] - c["baseline_fee"]
+    bounds = [((fee - mx) * 100, (fee + mx) * 100), (0, 100), (0, 100)]
+
+    gates = []
+    summaries = []
+    rate_global = ()
+    for s, part in parts(test, p["required_slices"]):
+        pop_gates, pop_summary, vs = _summarize_population(
+            s, part, ta, tb, p, bounds, lt
+        )
+        if s is None:
+            rate_global = vs
+        gates.extend(pop_gates)
+        summaries.append(pop_summary)
+
+    decision, reason = _classify_release(win, gates)
+    sensitivity = [
+        {
+            "wrong_cost": c["wrong"] * multiplier,
+            "delta_per_100": (
+                fmean([observation(v, {**c, "wrong": c["wrong"] * multiplier})[0] for v in rate_global])
+                if rate_global
+                else None
+            ),
+        }
+        for multiplier in (0.5, 1.0, 2.0)
+    ]
+    ledger, transitions, raw_right, changes, traces = _collect_eval_traces(
+        test, ta, tb, c
+    )
+    ranked_changes = sorted(changes.items(), key=lambda x: (-x[1], x[0]))
+
     report = {
         "schema_version": 1,
         "policy": p,
@@ -305,14 +331,9 @@ def analyze(rows, p, sealed=None):
         "sensitivity": sensitivity,
         "new_errors": [
             {"slice": s, "truth": y, "classified_as": b, "rows": n}
-            for (s, y, b), n in sorted(changes.items(), key=lambda x: (-x[1], x[0]))[
-                :12
-            ]
+            for (s, y, b), n in ranked_changes[:12]
         ],
-        "paired_failure_traces": [
-            traces[k]
-            for k, n in sorted(changes.items(), key=lambda x: (-x[1], x[0]))[:3]
-        ],
+        "paired_failure_traces": [traces[k] for k, _ in ranked_changes[:3]],
         "transitions": {a: {b: transitions[(a, b)] for b in LABELS} for a in LABELS},
         "unthresholded_row_accuracy": {
             "baseline": raw_right[0] / len(test) if test else None,

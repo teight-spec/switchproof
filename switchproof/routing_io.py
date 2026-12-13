@@ -226,6 +226,31 @@ BRIEF_FILES = (
 BRIEF_MAX = 8 * 1024 * 1024
 
 
+BRIEF_MEMBER_MAX = 4 * 1024 * 1024
+
+
+def _read_brief_zip_members(blob):
+    with ZipFile(BytesIO(blob)) as zf:
+        entries = zf.infolist()
+        invalid_shape = (
+            len(entries) != len(BRIEF_FILES)
+            or {x.filename for x in entries} != set(BRIEF_FILES)
+            or any(x.flag_bits & 1 or x.file_size > BRIEF_MEMBER_MAX for x in entries)
+        )
+        if invalid_shape:
+            raise Invalid(
+                "ZIP must contain only the expected shareable brief files; no internal sheets"
+            )
+        files = {}
+        for entry in entries:
+            with zf.open(entry) as handle:
+                data = handle.read(BRIEF_MEMBER_MAX + 1)
+            if len(data) != entry.file_size:
+                raise Invalid("incomplete brief member")
+            files[entry.filename] = data
+        return files
+
+
 def checked_brief_bytes(blob, expected=None, truth=None):
     if len(blob) > BRIEF_MAX:
         raise Invalid("shareable brief exceeds 8 MiB")
@@ -235,32 +260,15 @@ def checked_brief_bytes(blob, expected=None, truth=None):
         if d != expected:
             raise Invalid("brief ZIP differs from the independently recorded digest")
     try:
-        with ZipFile(BytesIO(blob)) as z:
-            entries = z.infolist()
-            if (
-                len(entries) != len(BRIEF_FILES)
-                or {x.filename for x in entries} != set(BRIEF_FILES)
-                or any(
-                    x.flag_bits & 1 or x.file_size > 4 * 1024 * 1024 for x in entries
-                )
-            ):
-                raise Invalid(
-                    "ZIP must contain only the expected shareable brief files; no internal sheets"
-                )
-            files = {}
-            for entry in entries:
-                with z.open(entry) as f:
-                    b = f.read(4 * 1024 * 1024 + 1)
-                if len(b) != entry.file_size:
-                    raise Invalid("incomplete brief member")
-                files[entry.filename] = b
-            recorded = parse_json(files["SHA256.json"])
-            if recorded != {k: sha(v) for k, v in files.items() if k != "SHA256.json"}:
-                raise Invalid("brief member changed or has no receipt")
-            if truth is not None and files != truth:
-                raise Invalid("brief archive does not match exact replay")
+        files = _read_brief_zip_members(blob)
     except (BadZipFile, EOFError, RuntimeError, NotImplementedError, zlib.error) as e:
         raise Invalid("unreadable shareable brief ZIP") from e
+
+    recorded = parse_json(files["SHA256.json"])
+    if recorded != {k: sha(v) for k, v in files.items() if k != "SHA256.json"}:
+        raise Invalid("brief member changed or has no receipt")
+    if truth is not None and files != truth:
+        raise Invalid("brief archive does not match exact replay")
     return d, files
 
 

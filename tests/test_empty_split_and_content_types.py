@@ -46,6 +46,23 @@ class EmptySplitAndContentTypeTests(unittest.TestCase):
         self.assertEqual(ledger_empty, [])
         self.assertTrue(all(item["delta_per_100"] is None for item in res_empty["sensitivity"]))
 
+    def test_report_renders_empty_evaluation_and_empty_study_without_keyerror(self):
+        from switchproof import report
+
+        p = _policy()
+        cal_only = [
+            Row("calibration", f"c:{i}", f"g:{i}", "all", "ok", "bad", 0.9, "ok", 0.9)
+            for i in range(12)
+        ]
+        for rows in (cal_only, []):
+            res, _ = analyze(rows, p)
+            en_html = report.render(res)
+            zh_html = report.render_zh(res)
+            self.assertIn("<!doctype html>", en_html)
+            self.assertIn('"emptyEval": true', en_html)
+            self.assertIn("<!doctype html>", zh_html)
+            self.assertIn("下一步建议：", zh_html)
+
     def test_content_types_fallback_lookup(self):
         self.assertEqual(
             CONTENT_TYPES.get(Path("custom.bin").suffix, "application/octet-stream"),

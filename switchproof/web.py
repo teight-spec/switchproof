@@ -328,6 +328,10 @@ th.num {
   border-top: 2px solid #9aafa4;
 }
 
+.gate-blocked {
+  background: #fdf2e9;
+}
+
 .status {
   display: inline-flex;
   border-radius: 5px;
@@ -499,6 +503,16 @@ b {
   align-items: center;
   flex-wrap: wrap;
   font-size: 13px;
+}
+
+.workspace-nav [aria-current="page"] {
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  text-decoration: none;
 }
 
 @media (max-width: 760px) {

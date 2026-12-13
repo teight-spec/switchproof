@@ -16,7 +16,10 @@ class ArgumentParser(argparse.ArgumentParser):
         self.exit(1, f"{self.prog}: {message}\n")
 
 
-def main(argv=None):
+EXIT_CODES = {"HOLD": 2, "MORE_EVIDENCE": 3, "CANARY": 0}
+
+
+def _build_parser():
     parser = ArgumentParser(
         prog="switchproof",
         description="Decide whether to replace a classifier, with paired evidence.",
@@ -77,59 +80,87 @@ def main(argv=None):
     )
     docket_cli.register(jobs)
     routing_cli.register(jobs)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def _job_studio(_args):
+    from .studio import serve
+
+    return serve()
+
+
+def _job_lock(args):
+    print(freeze(args.policy, args.data, args.out))
+    return 0
+
+
+def _job_verify(args):
+    r = verify(args.bundle, args.policy, args.data, args.lock, args.expect)
+    prefix = "Replayed and verified" if args.data else "Integrity verified"
+    print(f"{prefix}: {r.get('decision', 'unknown')}")
+    return 0
+
+
+def _job_init(args):
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        materialize_sample(t)
+        data = {p.name: p.read_bytes() for p in t.iterdir()}
+        if args.split:
+            from .bundle import plain_sample_parts
+
+            parts = plain_sample_parts(data.pop("paired.csv.gz"))
+            data.update({k + ".csv": v for k, v in parts.items()})
+        save_new(args.directory, data)
+    print(f"Study files written: {args.directory}")
+    return 0
+
+
+def _finish_v1_packet(args, r, files):
+    save_new(args.out, files)
+    groups = r["split_counts"]["evaluation"]["groups"]
+    print(
+        f"{r['decision']} · {r['policy']['study']} · {groups:,} independent evaluation groups"
+    )
+    print(f"Read: {args.out / 'report.html'}")
+    return EXIT_CODES[r["decision"]] if args.ci else 0
+
+
+def _job_confirm(args):
+    r, files = confirm(args.lock, args.expect, args.data)
+    return _finish_v1_packet(args, r, files)
+
+
+def _job_run(args):
+    r, files = compute(args.policy, args.data)
+    return _finish_v1_packet(args, r, files)
+
+
+def _job_example(args):
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        materialize_sample(t)
+        r, files = compute(t / "policy.json", t / "paired.csv.gz")
+    return _finish_v1_packet(args, r, files)
+
+
+JOBS = {
+    "routing": routing_cli.dispatch,
+    "docket": docket_cli.dispatch,
+    "studio": _job_studio,
+    "lock": _job_lock,
+    "verify": _job_verify,
+    "init": _job_init,
+    "confirm": _job_confirm,
+    "run": _job_run,
+    "example": _job_example,
+}
+
+
+def main(argv=None):
+    args = _build_parser().parse_args(argv)
     try:
-        if args.job == "routing":
-            return routing_cli.dispatch(args)
-        if args.job == "docket":
-            return docket_cli.dispatch(args)
-        if args.job == "studio":
-            from .studio import serve
-
-            return serve()
-        if args.job == "lock":
-            print(freeze(args.policy, args.data, args.out))
-            return 0
-        if args.job == "verify":
-            r = verify(args.bundle, args.policy, args.data, args.lock, args.expect)
-            print(
-                ("Replayed and verified" if args.data else "Integrity verified")
-                + f": {r.get('decision', 'unknown')}"
-            )
-            return 0
-        with tempfile.TemporaryDirectory() as tmp:
-            t = Path(tmp)
-            if args.job in ("example", "init"):
-                materialize_sample(t)
-            if args.job == "init":
-                data = {p.name: p.read_bytes() for p in t.iterdir()}
-                if args.split:
-                    from .bundle import plain_sample_parts
-
-                    parts = plain_sample_parts(data.pop("paired.csv.gz"))
-                    data.update({k + ".csv": v for k, v in parts.items()})
-                save_new(args.directory, data)
-                print(f"Study files written: {args.directory}")
-                return 0
-            if args.job == "confirm":
-                r, files = confirm(args.lock, args.expect, args.data)
-            else:
-                p, d = (
-                    (args.policy, args.data)
-                    if args.job == "run"
-                    else (t / "policy.json", t / "paired.csv.gz")
-                )
-                r, files = compute(p, d)
-            save_new(args.out, files)
-            print(
-                f"{r['decision']} · {r['policy']['study']} · {r['split_counts']['evaluation']['groups']:,} independent evaluation groups"
-            )
-            print(f"Read: {args.out / 'report.html'}")
-            return (
-                {"HOLD": 2, "MORE_EVIDENCE": 3, "CANARY": 0}[r["decision"]]
-                if args.ci
-                else 0
-            )
+        return JOBS[args.job](args)
     except (Invalid, OSError, ValueError, OverflowError) as e:
         print(f"switchproof: {e}", file=sys.stderr)
         return 1

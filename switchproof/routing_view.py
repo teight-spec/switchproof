@@ -256,19 +256,73 @@ def render(d, chinese=False):
         d["load"], key=lambda x: (-x["candidate_excess_minutes"], x["block"], x["team"])
     ):
         exceed = x["candidate_excess_minutes"]
+        spare = max(0, x["net_minutes"] - x["candidate_minutes"])
+        spare_note = (
+            ""
+            if exceed
+            else f' <small class="muted">({t(f"+{spare:,} min spare", f"余 {spare:,} 分钟")})</small>'
+        )
         rows.append(
-            f'<tr class="{"critical" if exceed else ""}"><td class="r-label">{e(x["block"])}</td><td>{e(x["team"])}</td><td class="num">{x["attempts"]:,}</td><td class="num">{x["baseline_reviews"]:,} / {x["baseline_minutes"]:,}</td><td class="num">{x["candidate_reviews"]:,} / {x["candidate_minutes"]:,}</td><td class="num">{x["net_minutes"]:,}</td><td class="num"><span class="status {"fail" if exceed else "pass"}">{exceed:,} {t("min", "分钟")}</span></td></tr>'
+            f'<tr class="{"critical" if exceed else ""}"><td class="r-label">{e(x["block"])}</td><td>{e(x["team"])}</td><td class="num">{x["attempts"]:,}</td><td class="num">{x["baseline_reviews"]:,} / {x["baseline_minutes"]:,}</td><td class="num">{x["candidate_reviews"]:,} / {x["candidate_minutes"]:,}</td><td class="num">{x["net_minutes"]:,}</td><td class="num"><span class="status {"fail" if exceed else "pass"}">{exceed:,} {t("min", "分钟")}</span>{spare_note}</td></tr>'
         )
-    gates = []
-    previous = -1
+
+    def _format_scope_gate_rows(scope_gates):
+        out_rows = []
+        previous = -1
+        for g in scope_gates:
+            scope_val = g["scope"]
+            is_first = previous != scope_val
+            classes = []
+            if is_first:
+                classes.append("divider")
+            if g["status"] != "pass":
+                classes.append("critical")
+            cl = " ".join(classes)
+            prev = e(scope_val or t("All tickets", "全体工单")) if is_first else ""
+            out_rows.append(
+                f'<tr class="{cl}"><td class="rowscope">{prev}</td><td>{LABEL[g["metric"]][i]}</td><td class="num">{span(g["observed_low"], g["observed_high"])}</td><td class="num">{span(g["low"], g["high"])}</td><td class="num">{fmt(g["cap"])}</td><td class="num">{g["groups"]:,}</td><td><span class="status {g["status"]}">{LANG_STATUS[g["status"]][i]}</span></td></tr>'
+            )
+            previous = scope_val
+        return "".join(out_rows)
+
+    scope_order = []
+    gates_by_scope = {}
     for g in d["gates"]:
-        scope = g["scope"]
-        cl = "divider" if previous != scope else ""
-        prev = e(scope or t("All tickets", "全体工单")) if cl else ""
-        gates.append(
-            f'<tr class="{cl}"><td class="rowscope">{prev}</td><td>{LABEL[g["metric"]][i]}</td><td class="num">{span(g["observed_low"], g["observed_high"])}</td><td class="num">{span(g["low"], g["high"])}</td><td class="num">{fmt(g["cap"])}</td><td class="num">{g["groups"]:,}</td><td><span class="status {g["status"]}">{LANG_STATUS[g["status"]][i]}</span></td></tr>'
+        sc = g["scope"]
+        if sc not in gates_by_scope:
+            scope_order.append(sc)
+            gates_by_scope[sc] = []
+        gates_by_scope[sc].append(g)
+
+    fold_passing_teams = len(d["gates"]) > 15 and any(
+        g["status"] != "pass" for g in d["gates"]
+    )
+    primary_gates = []
+    folded_gates = []
+    folded_team_count = 0
+    for sc in scope_order:
+        sc_gates = gates_by_scope[sc]
+        all_clear = sc is not None and all(g["status"] == "pass" for g in sc_gates)
+        if fold_passing_teams and all_clear:
+            folded_team_count += 1
+            folded_gates.extend(sc_gates)
+        else:
+            primary_gates.extend(sc_gates)
+
+    gates_html = _format_scope_gate_rows(primary_gates)
+    folded_gates_html = ""
+    if folded_gates:
+        folded_summary = t(
+            f"Show {folded_team_count} fully passing team scopes ({len(folded_gates)} cleared gates)",
+            f"展开其余 {folded_team_count} 个全部达标的人工组（共 {len(folded_gates)} 项通过门槛）",
         )
-        previous = scope
+        folded_gates_html = (
+            f'<details><summary>{folded_summary}</summary>'
+            f'<div class="scroll" tabindex="0" aria-label="{t("Passing team guardrails", "已达标人工组指标表")}">'
+            f'<table><thead><tr><th>{t("Scope", "范围")}</th><th>{t("Per 100", "每百例")}</th><th class="num">{t("Observed range", "观察范围")}</th><th class="num">{t("Simultaneous bounds", "同时区间")}</th><th class="num">{t("Cap ≤", "上限 ≤")}</th><th class="num">{t("Groups", "来源组")}</th><th>{t("Decision", "判定")}</th></tr></thead>'
+            f'<tbody>{_format_scope_gate_rows(folded_gates)}</tbody></table></div></details>'
+        )
+
     errors = "".join(
         f'<tr><td>{e(x["team"])}</td><td>{e(x["expected"])}</td><td>{e(x["candidate"])}</td><td class="num">{x["tickets"]:,}</td></tr>'
         for x in d["new_wrong_patterns"]
@@ -290,6 +344,12 @@ def render(d, chinese=False):
         f"Automatic wrong routes across the same attempted tickets: {observed_wrong('baseline')} incumbent vs {observed_wrong('candidate')} candidate. A range gives all possible completions of the missing labels, not a production estimate.",
         f"同一批尝试的自动错分：原方案 {observed_wrong('baseline')} 次，候选 {observed_wrong('candidate')} 次。若显示范围，是缺失标签所有可能结果，不是生产预测。",
     )
+    confidence_pct = 100 * p["risk"]["confidence"]
+    min_groups_req = p["risk"]["minimum_groups"]
+    interval_rule = t(
+        f"Simultaneous {confidence_pct:.1f}% family-wide bounds; minimum {min_groups_req:,} independent source groups per scope. Observed range spans all possible completions of unknown labels; a gate clears only when the upper simultaneous bound ≤ Cap.",
+        f"采用 {confidence_pct:.1f}% 同时置信区间，每个范围至少需要 {min_groups_req:,} 个独立来源组。“观察范围”反映未审定工单的所有可能真值，“同时区间”叠加有限样本不确定性；仅当同时区间上界 ≤ 上限时判定通过。",
+    )
     fixture = (
         f'<p class="notice">{e(d["provenance"])}</p>' if d.get("provenance") else ""
     )
@@ -297,8 +357,8 @@ def render(d, chinese=False):
 <section class="hero"><div><span class="eyebrow">{e(p["study"])}</span><h1>{headline}</h1><p>{e(p["incumbent"]["version"])} → {e(p["candidate"]["version"])}</p><span class="pill {main_class}">{d["decision"].replace("_", " ")}</span> <span class="pill uncertain">{origin}</span></div><div class="hero-aside"><b>{n["attempts"]:,}</b><small>{t("attempted tickets, including missing outputs", "次尝试，含缺失结果")}</small><b>{ar:,} → {br:,}</b><small>{t("tickets sent to a human", "交由人工复核的次数")}</small></div></section>
 <nav class="nav" aria-label="{t("Report sections", "报告目录")}"><a href="#move">{t("Next step", "下一步")}</a><a href="#staff">{t("Staffing", "人工容量")}</a><a href="#confidence">{t("Routing evidence", "误分证据")}</a><a href="#audit">{t("Audit handoff", "审定交接")}</a><a href="#pin">{t("Receipt", "回执")}</a><a lang="{t("zh-CN", "en")}" href="{t("review.zh.html", "review.html")}">{t("中文", "English")}</a></nav>
 <section class="section guidance" id="move"><span class="eyebrow">01 / {t("The change ticket", "变更决策")}</span><h2>{t("What should the owner do?", "负责人下一步做什么？")}</h2><p class="notice strong-amber">{next_move}</p><p class="evidence-owner">{t("Owner role", "负责角色")}: {e(p["owner_role"])} · {t("Decision support only. Never a deployment.", "仅用于决策，不会部署。")}</p>{fixture}</section>
-<section class="section" id="staff"><span class="eyebrow">02 / {t("Physical workload", "实际工作量口径")}</span><h2>{t("Compare shifts, not just the total.", "不能只看合计，要看每个班次。")}</h2><p>{t("Each team’s review minutes equal its physical referrals times the declared minutes per review. The net budget excludes ordinary backlog; leftover time elsewhere does not rescue this block.", "每组人工分钟 = 本班需转人工次数 × 单次时长。可用分钟是扣除日常工作的余量，不能用别班或别组的空闲时间抵消。")}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable staffing table", "可滚动班表")}"><table class="ops-table"><caption>{t("Counterfactual load on recorded arrivals; no wait-time or throughput forecast.", "只回放这批工单到达时的反事实负载，不预测等待时间或处理速度。")}</caption><thead><tr><th>{t("Block", "班次")}</th><th>{t("Review team", "人工组")}</th><th class="num">{t("Attempts", "尝试")}</th><th class="num">{t("Incumbent reviews / min", "原方案 次 / 分")}</th><th class="num">{t("Candidate reviews / min", "候选 次 / 分")}</th><th class="num">{t("Net min", "净分钟")}</th><th class="num">{t("Shortfall", "缺口")}</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div><p class="small muted">{t("Fallback includes explicit referrals and all unavailable outputs. Staff spend due to repairing wrong automatic routes is excluded from this staffing table and accounted for only by the declared consequence cost.", "转人工含明确复核和不可用结果。本表不含补救错分的人工，错分只按设定的后果成本估计。")}</p></section>
-<section class="section" id="confidence"><span class="eyebrow">03 / {t("Trusted outcomes", "审定结果")}</span><h2>{t("When do we know enough?", "什么时候证据够？")}</h2><p class="info">{wrong_comparison}</p><p>{n["audited"]:,} {t("audited", "已审定")} · {n["unknown"]:,} {t("unknown", "未知")} · {n["source_groups"]:,} {t("declared source groups", "个声明来源组")}.</p><p>{t("Unreviewed truth does not default to correct. Both observed possibilities and simultaneous bounds use the same attempted tickets. Capacity above uses actual row counts; this table weights source groups equally.", "未审定不当作正确。观察范围和同时区间都含完整尝试。上面的人审容量按实际行数；此处按来源组等权。")}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable outcome table", "可滚动指标表")}"><table><thead><tr><th>{t("Scope", "范围")}</th><th>{t("Per 100", "每百例")}</th><th class="num">{t("Observed range", "观察范围")}</th><th class="num">{t("Simultaneous bounds", "同时区间")}</th><th class="num">{t("Cap ≤", "上限 ≤")}</th><th class="num">{t("Groups", "来源组")}</th><th>{t("Decision", "判定")}</th></tr></thead><tbody>{"".join(gates)}</tbody></table></div><p class="small muted">{t("Assumed cost per wrong automatic route", "一次自动错分的假定成本")}: {p["cost"]["wrong_route"]}; {t("per referral", "一次人工复核")}: {p["cost"]["review"]} {e(p["cost"]["unit"])}. {t("Not observed savings.", "不是实际节省。")}</p></section>
+<section class="section" id="staff"><span class="eyebrow">02 / {t("Physical workload", "实际工作量口径")}</span><h2>{t("Compare shifts, not just the total.", "不能只看合计，要看每个班次。")}</h2><p>{t("Each team’s review minutes equal its physical referrals times the declared minutes per review. The net budget excludes ordinary backlog; leftover time elsewhere does not rescue this block.", "每组人工分钟 = 本班需转人工次数 × 单次时长。可用分钟是扣除日常工作的余量，不能用别班或别组的空闲时间抵消。")}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable staffing table", "可滚动班表")}"><table class="ops-table"><caption>{t("Counterfactual load on recorded arrivals; no wait-time or throughput forecast.", "只回放这批工单到达时的反事实负载，不预测等待时间或处理速度。")}</caption><thead><tr><th>{t("Block", "班次")}</th><th>{t("Review team", "人工组")}</th><th class="num">{t("Attempts", "尝试")}</th><th class="num">{t("Incumbent (tickets / total min)", "原方案（单数 / 总分钟）")}</th><th class="num">{t("Candidate (tickets / total min)", "候选（单数 / 总分钟）")}</th><th class="num">{t("Net min", "净分钟")}</th><th class="num">{t("Shortfall", "缺口")}</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div><p class="small muted">{t("Fallback includes explicit referrals and all unavailable outputs. Staff spend due to repairing wrong automatic routes is excluded from this staffing table and accounted for only by the declared consequence cost.", "转人工含明确复核和不可用结果。本表不含补救错分的人工，错分只按设定的后果成本估计。")}</p></section>
+<section class="section" id="confidence"><span class="eyebrow">03 / {t("Trusted outcomes", "审定结果")}</span><h2>{t("When do we know enough?", "什么时候证据够？")}</h2><p class="info">{wrong_comparison}</p><p>{n["audited"]:,} {t("audited", "已审定")} · {n["unknown"]:,} {t("unknown", "未知")} · {n["source_groups"]:,} {t("declared source groups", "个声明来源组")}.</p><p>{t("Unreviewed truth does not default to correct. Both observed possibilities and simultaneous bounds use the same attempted tickets. Capacity above uses actual row counts; this table weights source groups equally.", "未审定不当作正确。观察范围和同时区间都含完整尝试。上面的人审容量按实际行数；此处按来源组等权。")} {interval_rule}</p><div class="scroll" tabindex="0" aria-label="{t("Scrollable outcome table", "可滚动指标表")}"><table><thead><tr><th>{t("Scope", "范围")}</th><th>{t("Per 100", "每百例")}</th><th class="num">{t("Observed range", "观察范围")}</th><th class="num">{t("Simultaneous bounds", "同时区间")}</th><th class="num">{t("Cap ≤", "上限 ≤")}</th><th class="num">{t("Groups", "来源组")}</th><th>{t("Decision", "判定")}</th></tr></thead><tbody>{gates_html}</tbody></table></div>{folded_gates_html}<p class="small muted">{t("Assumed cost per wrong automatic route", "一次自动错分的假定成本")}: {p["cost"]["wrong_route"]}; {t("per referral", "一次人工复核")}: {p["cost"]["review"]} {e(p["cost"]["unit"])}. {t("Not observed savings.", "不是实际节省。")}</p></section>
 <section class="section" id="audit"><span class="eyebrow">04 / {t("Hand off", "交接")}</span><h2>{t("Start with these newly wrong routes.", "先查这些新增错分。")}</h2><p>{t("These are audited cases where the candidate automatically routed a ticket wrong and the incumbent either referred or got it right. Never infer errors for unadjudicated tickets.", "仅列已审定案例：候选自动错分，而原方案原本转人工或分对。未审定的工单不会被强行认定为错。")}</p><div class="scroll" tabindex="0" aria-label="{t("Newly wrong routes table", "新增错分案例表")}"><table><thead><tr><th>{t("Review team", "人工组")}</th><th>{t("Audited destination", "审定目的组")}</th><th>{t("Candidate route", "候选分组")}</th><th class="num">{t("Tickets", "数量")}</th></tr></thead><tbody>{errors}</tbody></table></div><p class="notice">{source_note}</p></section>
 <section class="section ops-proof" id="pin"><span class="eyebrow">05 / {t("Operator receipt", "操作回执")}</span><h2>{t("Keep the exact version and staffing plan.", "保留同一版本和班表。")}</h2><p>{t("Lock SHA-256", "冻结摘要")} <code>{e(str(d["lock_sha256"]))}</code></p><p>{t("A matching digest binds the declared policy and bytes, not who approved them or when somebody first saw the labels. Intervals assume independently representative groups; a rehearsal, desk assignment, or simulated budget is not actual traffic.", "摘要绑定声明的政策与输入字节，不证明谁授权或何时看过标签。区间假定来源组独立且具代表性；回放和模拟班表不代表实际流量。")}</p><a href="decision.json">{t("Machine-readable summary", "机器可读摘要")}</a> · <a href="DATA-NOTICE.txt">{t("Data notice", "数据来源")}</a></section>'''
     return page(

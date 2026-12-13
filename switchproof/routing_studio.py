@@ -50,6 +50,32 @@ section[hidden] {
   color: #234a5a;
 }
 
+.process li.is-active {
+  color: var(--ink);
+}
+
+.process li.is-active b {
+  background: #1b4b63;
+  color: #fff;
+}
+
+.process li.is-done {
+  color: #1f5c48;
+}
+
+.process li.is-done b {
+  background: #c2e9d9;
+  color: #164f3e;
+}
+
+.private-link {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fdf0e4;
+  border: 1px solid #dfc1a3;
+  color: #6e3b14;
+}
+
 .workcols {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
@@ -298,26 +324,28 @@ BODY_TEMPLATE = """
 <section class="hero"><div><span class="eyebrow">Support operations · 3.1</span><h1>Review a router switch.</h1><p>Compare both policies on the same past tickets. Find the misroutes and the team that runs out of review minutes before you ask to enable traffic.</p><div class="step-actions"><button id="stress" class="ops-btn" type="button">Open staffing case</button><a class="ops-btn secondary" href="#intake">Use my exports</a></div></div><div class="hero-aside"><b>275 → 172</b><small>referrals in the bundled rehearsal, yet one shift cannot fit</small><b>Local only</b><small>No helpdesk sign-in, customer text, or production changes.</small></div></section>
 <div class="link-line"><a href="reference-inputs.zip" download>Download the working input files</a><button type="button" class="ops-btn secondary" id="normal">Ordinary staffing</button><button type="button" class="ops-btn secondary" id="incomplete">Missing audit labels</button></div>
 HANDOFF_PANEL
-<ol class="process" aria-label="Routing workflow"><li><b>1</b> Freeze inputs</li><li><b>2</b> Open adjudication</li><li><b>3</b> Hand off a decision</li></ol>
+<ol class="process" aria-label="Routing workflow"><li class="is-active" data-step="1"><b>1</b> Freeze inputs</li><li data-step="2"><b>2</b> Open adjudication</li><li data-step="3"><b>3</b> Hand off a decision</li></ol>
 <section class="section" id="intake"><span class="eyebrow">Step 1</span><h2>Freeze the cases and the staffing plan.</h2><p>Keep both versions on the same roster. Assign its blocks by the agreed review workload event, not ticket creation. Export only the narrow fields, no comments or requester details.</p>
 <form id="routing-prepare"><div class="workcols"><div class="box input-well"><h3>Inputs from your team</h3><div class="dropfiles">
 <label>Attempted tickets<input type="file" accept=".csv,.gz" id="tickets" required><small>Opaque ID, group, block, review team.</small></label>
 <label>Incumbent results<input type="file" accept=".csv,.gz" id="incumbent" required><small>Explicit decisions or scores.</small></label>
 <label>Candidate results<input type="file" accept=".csv,.gz" id="candidate" required><small>Missing receipts stay in the total.</small></label>
 <label>Staffed minutes<input type="file" accept=".csv,.gz" id="staffing" required><small>Net time after ordinary work.</small></label>
-</div></div>
-<div class="box brief-form"><h3>Rules agreed before labels</h3><label>Study name<input id="study" maxlength="80"></label><label>Owner role<input id="owner" maxlength="60"></label><label>Reported origin<select id="origin"><option value="rehearsal">Rehearsal</option><option value="historical">Historical release review</option></select></label>
-<details><summary>Version names, gates and destination list</summary><p class="outline-text">Submitted as the exact JSON policy. Choose your actual queues, model version names and risk limits.</p><label for="route-policy" class="sr">Routing policy JSON</label><textarea id="route-policy" spellcheck="false">POLICY</textarea></details></div></div>
+</div>
+<details><summary>Expected CSV headers &amp; shift workload adapter</summary><p class="outline-text">No ticket text, requester names, or comments. Have raw timestamps + a shift schedule? Run <code>switchproof routing adapt --time-basis workload-event --export ... --schedule ... --out roster</code>.</p><ul class="outline-text"><li><b>Attempted tickets:</b> <code>ticket_id,group_id,block,review_team</code></li><li><b>Incumbent / Candidate:</b> <code>ticket_id,model_version,decision,route</code> or <code>ticket_id,model_version,label,score</code></li><li><b>Staffed minutes:</b> <code>block,review_team,available_minutes,minutes_per_review</code></li><li><b>Audited destinations (Step 2):</b> <code>ticket_id,audited_route</code></li></ul></details></div>
+<div class="box brief-form"><h3>Rules agreed before labels</h3><label>Study name<input id="study" maxlength="80"></label><div class="dropfiles"><label>Owner role<input id="owner" maxlength="60"></label><label>Reported origin<select id="origin"><option value="rehearsal">Rehearsal</option><option value="historical">Historical release review</option></select></label><label>Incumbent version<input id="inc-version" maxlength="70"></label><label>Incumbent min score<input id="inc-score" type="number" min="0" max="1" step="any"></label><label>Candidate version<input id="cand-version" maxlength="70"></label><label>Candidate min score<input id="cand-score" type="number" min="0" max="1" step="any"></label></div><label>Allowed destination queues (comma-separated)<input id="allowed-routes" placeholder="cards, cash, transfers"></label>
+<details><summary>Risk caps &amp; unit cost assumptions</summary><div class="dropfiles"><label>Wrong routes / 100<input id="cap-wrong" type="number" min="0" max="100" step="any"></label><label>Extra cost / 100<input id="cap-cost" type="number" step="any"></label><label>Missing labels / 100<input id="cap-missing-label" type="number" min="0" max="100" step="any"></label><label>Unavailable results / 100<input id="cap-missing-result" type="number" min="0" max="100" step="any"></label><label>Min groups / scope<input id="min-groups" type="number" min="2" step="1"></label><label>Wrong-route cost<input id="cost-wrong" type="number" min="0.001" step="any"></label><label>Manual review cost<input id="cost-review" type="number" min="0" step="any"></label></div></details>
+<details><summary>Advanced: full policy JSON</summary><p class="outline-text">Exact JSON policy committed into the freeze lock, including simultaneous confidence and cost unit.</p><label for="route-policy" class="sr">Routing policy JSON</label><textarea id="route-policy" spellcheck="false">POLICY</textarea><small id="policy-json-hint" class="outline-text" aria-live="polite"></small></details></div></div>
 <div class="step-actions"><button id="check-exports" class="ops-btn secondary" type="button">Check exports</button><button id="freeze" class="ops-btn" type="submit">Freeze these inputs</button><small class="outline-text">Up to 7 MiB combined · larger studies use the CLI.</small></div></form>
 <section class="check-panel" id="export-check" aria-labelledby="check-title" hidden><h3 id="check-title" tabindex="-1"></h3><p id="check-summary"></p><div id="check-details"></div></section>
 <details id="resume-zone"><summary>Resume a saved decision</summary><p>Choose the same three source exports above, then supply the saved lock and your independently recorded pin. There is no need to re-upload the staff sheet when resuming.</p><div class="dropfiles"><label>Saved lock JSON<input id="resume-lock" type="file" accept=".json"></label><label>Recorded lock SHA-256<input id="resume-pin" type="text" maxlength="64" spellcheck="false"></label></div><button class="ops-btn secondary" id="resume" type="button">Verify and resume</button></details>
 <p id="routing-status" class="status-banner" role="status" aria-live="polite"></p></section>
 <section class="section" id="adjudication" hidden><span class="eyebrow">Step 2</span><h2 tabindex="-1" id="audit-title">Open audited destinations.</h2><p class="callout">Inputs are frozen in this tab. Keep a copy of the lock and independently record the pin in your change ticket before opening the labels. The software can't prove when someone first saw them.</p>
-<p><b id="brief-count"></b><br><code id="route-pin" class="overview"></code></p>
+<p><b id="brief-count"></b><br><small class="outline-text">Freeze lock SHA-256 (for resuming or CLI replay with raw exports — do NOT use this to verify the shareable brief ZIP):</small><br><code id="route-pin" class="overview"></code></p>
 <div class="link-line"><button id="copy-pin" type="button" class="ops-btn secondary">Copy pin</button><button id="download-lock" type="button" class="ops-btn secondary">Download lock</button><button id="start-over" type="button" class="ops-btn secondary">Start a new review</button></div>
 <form id="routing-assess"><div class="box file-field block"><label>Audited destinations (optional)<input id="audit-file" type="file" accept=".csv,.gz" multiple></label><small>Select up to eight sheets, including previous audits when adding a handoff result. No audited truth? Continue to see the coverage gap and get a blind worksheet. Do not copy the helpdesk's current Group into this field.</small></div>
 <button id="assess" class="ops-btn" type="submit">Assess the switch</button><p id="audit-status" class="stream" role="status" aria-live="polite"></p></form></section>
-<section class="section" id="result-area" hidden><span class="eyebrow">Step 3</span><h2>Hand off the decision.</h2><p id="outcome" class="callout" role="status" aria-live="polite"></p><div class="link-line" id="result-links"></div><p class="outline-text">Shift minutes follow the supplied blocks; this report does not verify their timestamp source.</p><div id="brief-receipt" hidden><p class="outline-text">Record the ZIP digest in the change ticket separately from the attachment. It is not the freeze lock.</p><button id="copy-brief-pin" class="ops-btn secondary" type="button">Copy ZIP digest</button><p class="outline-text overview">Shareable ZIP SHA-256: <code id="brief-pin"></code></p></div><p class="outline-text">The brief ZIP excludes ticket IDs. Keep the two private worksheets inside your authorized review team.</p></section>
+<section class="section" id="result-area" hidden><span class="eyebrow">Step 3</span><h2>Hand off the decision.</h2><p id="outcome" class="callout" role="status" aria-live="polite"></p><div class="link-line" id="result-links"></div><p class="outline-text">First three links are share-safe (no ticket IDs); highlighted <code>Private *</code> CSV sheets contain opaque ticket IDs for internal review teams only. Shift minutes follow the supplied blocks; this report does not verify their timestamp source.</p><div id="brief-receipt" hidden><p class="outline-text">Paste this Shareable ZIP digest into the change ticket for brief recipients (it is distinct from the Step 2 freeze lock pin).</p><button id="copy-brief-pin" class="ops-btn secondary" type="button">Copy ZIP digest</button><p class="outline-text overview">Shareable ZIP SHA-256: <code id="brief-pin"></code></p></div></section>
 """
 
 SCRIPT_TEMPLATE = (
@@ -374,26 +402,77 @@ function sourceChanged() {
   clearCheck();
   reportStatus('');
 }
+const policyBindings = [
+  ['#study', ['study'], 'text'],
+  ['#owner', ['owner_role'], 'text'],
+  ['#origin', ['origin'], 'text'],
+  ['#inc-version', ['incumbent', 'version'], 'text'],
+  ['#inc-score', ['incumbent', 'min_score'], 'num'],
+  ['#cand-version', ['candidate', 'version'], 'text'],
+  ['#cand-score', ['candidate', 'min_score'], 'num'],
+  ['#allowed-routes', ['routes'], 'list'],
+  ['#cap-wrong', ['risk', 'wrong_per_100'], 'num'],
+  ['#cap-cost', ['risk', 'extra_cost_per_100'], 'num'],
+  ['#cap-missing-label', ['risk', 'missing_label_per_100'], 'num'],
+  ['#cap-missing-result', ['risk', 'missing_result_per_100'], 'num'],
+  ['#min-groups', ['risk', 'minimum_groups'], 'int'],
+  ['#cost-wrong', ['cost', 'wrong_route'], 'num'],
+  ['#cost-review', ['cost', 'review'], 'num'],
+];
+const outcomeGuidance = {
+  STOP_CAPACITY: 'At least one shift exceeds available net review minutes.',
+  STOP_RESULTS: 'Candidate unavailable outputs exceed cap; repair collection before auditing labels.',
+  STOP_QUALITY: 'Wrong-route or extra-cost bound exceeds cap; inspect private new misroutes.',
+  AUDIT: 'Evidence incomplete; hand the private blind audit sheet to an independent reviewer.',
+  PILOT_REVIEW: 'Staffing and quality bounds cleared; share the brief ZIP for change-ticket review.',
+};
+function setWorkflowStep(activeStep) {
+  for (const li of document.querySelectorAll('.process li[data-step]')) {
+    const step = Number(li.dataset.step);
+    li.classList.toggle('is-active', step === activeStep);
+    li.classList.toggle('is-done', Boolean(frozen) && step < activeStep);
+  }
+}
 for (const x of [...sourceNames, 'staffing']) $('#' + x).addEventListener('change', sourceChanged);
-for (const x of ['study', 'owner', 'origin', 'route-policy']) $('#' + x).addEventListener('input', sourceChanged);
+$('#route-policy').addEventListener('input', sourceChanged);
+const policyHint = $('#policy-json-hint');
 function sync() {
   try {
     const p = JSON.parse($('#route-policy').value);
-    $('#study').value = p.study;
-    $('#owner').value = p.owner_role;
-    $('#origin').value = p.origin;
-  } catch {}
+    for (const [sel, path, kind] of policyBindings) {
+      const val = path.reduce((acc, k) => (acc == null ? undefined : acc[k]), p);
+      if (val !== undefined) {
+        $(sel).value = kind === 'list' ? (Array.isArray(val) ? val.join(', ') : '') : val;
+      }
+    }
+    if (policyHint) policyHint.textContent = '';
+  } catch {
+    if (policyHint) policyHint.textContent = 'Invalid JSON syntax — form fields paused until JSON is valid.';
+  }
 }
-for (const [field, key] of [['#study', 'study'], ['#owner', 'owner_role'], ['#origin', 'origin']]) {
-  $(field).addEventListener('input', () => {
+for (const [sel, path, kind] of policyBindings) {
+  const applyField = () => {
+    sourceChanged();
     try {
       const p = JSON.parse($('#route-policy').value);
-      p[key] = $(field).value;
+      let cursor = p;
+      for (const k of path.slice(0, -1)) cursor = cursor[k];
+      const raw = $(sel).value;
+      cursor[path.at(-1)] = kind === 'list'
+        ? raw.split(',').map(x => x.trim()).filter(Boolean)
+        : kind === 'int'
+          ? (raw === '' ? null : Math.trunc(Number(raw)))
+          : kind === 'num'
+            ? (raw === '' ? null : Number(raw))
+            : raw;
       $('#route-policy').value = JSON.stringify(p, null, 2);
+      if (policyHint) policyHint.textContent = '';
     } catch {
       reportStatus('Fix the full JSON policy before editing these fields.', 'error');
     }
-  });
+  };
+  $(sel).addEventListener('input', applyField);
+  if (sel === '#origin') $(sel).addEventListener('change', applyField);
 }
 $('#route-policy').addEventListener('input', sync);
 sync();
@@ -492,21 +571,24 @@ $('#check-exports').onclick = async () => {
 };
 function reveal(d) {
   result.hidden = false;
+  setWorkflowStep(3);
   $('#brief-pin').textContent = d.brief_pin;
   $('#brief-receipt').hidden = false;
   $('#copy-brief-pin').textContent = 'Copy ZIP digest';
-  out.textContent = d.decision.replaceAll('_', ' ') + ' · ' + d.origin;
+  const explain = outcomeGuidance[d.decision] ? ' — ' + outcomeGuidance[d.decision] : '';
+  out.textContent = d.decision.replaceAll('_', ' ') + ' · ' + d.origin + explain;
   links.replaceChildren();
-  for (const [file, text, download] of [
-    ['review.html', 'Read the decision'],
-    ['review.zh.html', '中文结论'],
-    ['shareable-brief.zip', 'Save shareable brief', 'switchproof-shareable-brief.zip'],
-    ['private-blind-audit.csv', 'Private blind audit sheet', 'private-blind-audit.csv'],
-    ['private-confirmed-errors.csv', 'Private new misroutes', 'private-confirmed-errors.csv'],
+  for (const [file, text, download, isPrivate] of [
+    ['review.html', 'Read the decision', null, false],
+    ['review.zh.html', '中文结论', null, false],
+    ['shareable-brief.zip', 'Save shareable brief', 'switchproof-shareable-brief.zip', false],
+    ['private-blind-audit.csv', 'Private blind audit sheet', 'private-blind-audit.csv', true],
+    ['private-confirmed-errors.csv', 'Private new misroutes', 'private-confirmed-errors.csv', true],
   ]) {
     const a = document.createElement('a');
     a.href = d.prefix + file;
     a.textContent = text;
+    if (isPrivate) a.className = 'private-link';
     if (download) a.download = download;
     links.append(a);
   }
@@ -537,6 +619,7 @@ function stage2(doc) {
   clearDecision();
   $('#audit-status').textContent = '';
   frozen = doc;
+  setWorkflowStep(2);
   $('#route-pin').textContent = frozen.pin;
   $('#brief-count').textContent = frozen.attempts.toLocaleString() + ' attempted tickets frozen';
   $('#adjudication').hidden = false;
@@ -651,6 +734,7 @@ $('#download-lock').onclick = () => {
 };
 $('#start-over').onclick = () => {
   frozen = null;
+  setWorkflowStep(1);
   clearCheck();
   clearDecision();
   for (const el of $('#routing-prepare').elements) el.disabled = false;
@@ -679,7 +763,7 @@ def html():
         extra_css=LOOK + routing_handoff_ui.CSS + STUDIO_CSS,
         skip_href="#route-main",
         skip_label="Skip to routing workflow",
-        header_right='<nav aria-label="Workspaces" class="ops-nav sm-nav"><a href="../reader/">Shadow docket</a><a href="../">One-off comparison</a></nav>',
+        header_right='<nav aria-label="Workspaces" class="workspace-nav sm-nav"><span aria-current="page">Ticket routing (3.1)</span><a href="../reader/" title="Read-only multi-window shadow docket verifier">Shadow docket reader (2.0)</a><a href="../" title="Single-pass selective classifier comparison">One-off comparison (1.0)</a></nav>',
         main_id="route-main",
         footer="Switchproof · No telemetry · data for this tab lives only in the local app process or your files",
         script=script,
