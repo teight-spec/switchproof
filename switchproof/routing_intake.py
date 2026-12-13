@@ -171,21 +171,26 @@ def coverage(r, a, b):
     }
 
 
-def plain_text(doc):
-    if doc["status"] == "FIX_INPUTS":
-        lines = ["Fix these exports before freezing. No labels were read."]
-        for key, name in SOURCE_NAMES.items():
-            item = doc["sources"][key]
-            if item["state"] == "invalid":
-                lines.append(f"{name}: {item['detail']} {item['action']}")
-            elif item["state"] == "partial":
-                deps = ", ".join(SOURCE_NAMES[k] for k in item["pending"])
-                lines.append(
-                    f"{name}: format read; cannot fully check until {deps} is fixed."
-                )
-            else:
-                lines.append(f"{name}: checked.")
-        return "\n".join(lines)
+def _format_source_issue(name, item):
+    state = item["state"]
+    if state == "invalid":
+        return f"{name}: {item['detail']} {item['action']}"
+    if state == "partial":
+        deps = ", ".join(SOURCE_NAMES[k] for k in item["pending"])
+        return f"{name}: format read; cannot fully check until {deps} is fixed."
+    return f"{name}: checked."
+
+
+def _plain_fix_inputs(doc):
+    lines = ["Fix these exports before freezing. No labels were read."]
+    lines.extend(
+        _format_source_issue(name, doc["sources"][key])
+        for key, name in SOURCE_NAMES.items()
+    )
+    return "\n".join(lines)
+
+
+def _plain_ready_summary(doc):
     c = doc["coverage"]
     p = c["receipt_overlap"]
     lines = [
@@ -212,3 +217,9 @@ def plain_text(doc):
             "No comparable results. Request both exports on the same original roster; don't inner join."
         )
     return "\n".join(lines)
+
+
+def plain_text(doc):
+    if doc["status"] == "FIX_INPUTS":
+        return _plain_fix_inputs(doc)
+    return _plain_ready_summary(doc)

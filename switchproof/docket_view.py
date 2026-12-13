@@ -456,8 +456,22 @@ def render(o, chinese=False, standalone=True):
                     f'<h3 class="subheading">{T("Known transitions", "已知成对动作分布")}</h3><div class="scroll" tabindex="0" aria-label="{T("Known paired transitions", "已知成对动作分布表")}"><table><thead><tr><th>{T("Incumbent", "原版本")}</th><th>{T("Challenger", "候选版本")}</th><th class="num">{T("Cases", "条数")}</th></tr></thead><tbody>{movement}</tbody></table></div>'
                 )
             panel.append("</details>")
+        fold_healthy_window = (
+            len(o["windows"]) > 3
+            and state == "closed"
+            and bool(m)
+            and all(x["state"] == "pass" for x in m["gates"])
+            and not (p and (p["mix_warning"] or p["novel_scopes"]))
+        )
+        inner_html = "".join(panel)
+        if fold_healthy_window:
+            fold_label = T(
+                f"All guardrails cleared ({mark}) — expand window cards & tables",
+                f"本窗口全部门槛已通过（{mark}）— 展开指标明细",
+            )
+            inner_html = f"<details><summary>{fold_label}</summary>{inner_html}</details>"
         panels.append(
-            f'<section class="section" id="w{j}"><span class="eyebrow">{T("Shadow window", "影子窗口")} / {j:02d}</span><h2>{e(w["name"])}</h2><p class="muted">{stamp} · {T("Labels cut off", "标签截点")} {e(str(w["cutoff"]))}</p>{"".join(panel)}</section>'
+            f'<section class="section" id="w{j}"><span class="eyebrow">{T("Shadow window", "影子窗口")} / {j:02d}</span><h2>{e(w["name"])}</h2><p class="muted">{stamp} · {T("Labels cut off", "标签截点")} {e(str(w["cutoff"]))}</p>{inner_html}</section>'
         )
     known = o["replayed"]
     check = o["head_matched"]

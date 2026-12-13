@@ -20,7 +20,14 @@ from .contracts import (
     sha,
     to_csv,
 )
-from .shadow import Moments, loss_range, read_table, parsed_float, canonical_time
+from .shadow import (
+    Moments,
+    PopulationMoments,
+    canonical_time,
+    loss_range,
+    parsed_float,
+    read_table,
+)
 from .bundle import rounded
 
 ROSTER = ("ticket_id", "group_id", "block", "review_team")
@@ -219,6 +226,48 @@ def result_shape(path):
     return fields
 
 
+def _check_result_identity(i, key, version, data, out, cfg):
+    if data is None:
+        safe_text(key, f"result row {i} ticket ID")
+    elif key not in data:
+        raise Invalid(f"result row {i}: ticket ID not in the attempted roster")
+    if key in out:
+        raise Invalid(
+            f"result row {i}: duplicate result; resolve retries before comparison"
+        )
+    if cfg is None:
+        safe_text(version, f"result row {i} model version", 70)
+    elif version != cfg["version"]:
+        raise Invalid(f"result row {i}: model version differs from frozen policy")
+
+
+def _parse_scored_route(i, label, score_text, cfg, allowed):
+    if allowed is None:
+        safe_text(label, f"result row {i} route label", 48)
+    elif label not in allowed:
+        raise Invalid(f"result row {i}: route label is not allowed")
+    score = parsed_float(score_text, i, "score", 0, 1)
+    if cfg is None:
+        return Route("unchecked_threshold", None)
+    if score >= cfg["min_score"]:
+        return Route("auto", label)
+    return Route("review", None)
+
+
+def _parse_action_route(i, decision, target, _cfg, allowed):
+    if decision not in ("auto", "review", "error"):
+        raise Invalid(f"result row {i}: decision must be auto, review or error")
+    if decision == "auto" and allowed is None:
+        safe_text(target, f"result row {i} automatic route", 48)
+    elif (decision == "auto" and target not in allowed) or (
+        decision != "auto" and target
+    ):
+        raise Invalid(
+            f"result row {i}: an automatic route needs a declared label; review/error must not have one"
+        )
+    return Route(decision, target if decision == "auto" else None)
+
+
 def results(path, data, cfg, allowed):
     # Intake can check independent fields while a broken prerequisite is being fixed.
     # Only a result with its roster, policy and allowed labels is eligible to freeze.
@@ -226,43 +275,33 @@ def results(path, data, cfg, allowed):
     gen = read_table(path, fields)
     dig = next(gen)
     out = {}
-    scored = fields == RESULT_SCORE
+    parse_row = _parse_scored_route if fields == RESULT_SCORE else _parse_action_route
     for i, (key, version, x, v) in gen:
-        if data is None:
-            safe_text(key, f"result row {i} ticket ID")
-        elif key not in data:
-            raise Invalid(f"result row {i}: ticket ID not in the attempted roster")
-        if key in out:
-            raise Invalid(
-                f"result row {i}: duplicate result; resolve retries before comparison"
-            )
-        if cfg is None:
-            safe_text(version, f"result row {i} model version", 70)
-        elif version != cfg["version"]:
-            raise Invalid(f"result row {i}: model version differs from frozen policy")
-        if scored:
-            if allowed is None:
-                safe_text(x, f"result row {i} route label", 48)
-            elif x not in allowed:
-                raise Invalid(f"result row {i}: route label is not allowed")
-            score = parsed_float(v, i, "score", 0, 1)
-            if cfg is None:
-                out[key] = Route("unchecked_threshold", None)
-            elif score >= cfg["min_score"]:
-                out[key] = Route("auto", x)
-            else:
-                out[key] = Route("review", None)
-        else:
-            if x not in ("auto", "review", "error"):
-                raise Invalid(f"result row {i}: decision must be auto, review or error")
-            if x == "auto" and allowed is None:
-                safe_text(v, f"result row {i} automatic route", 48)
-            elif (x == "auto" and v not in allowed) or (x != "auto" and v):
-                raise Invalid(
-                    f"result row {i}: an automatic route needs a declared label; review/error must not have one"
-                )
-            out[key] = Route(x, v if x == "auto" else None)
+        _check_result_identity(i, key, version, data, out, cfg)
+        out[key] = parse_row(i, x, v, cfg, allowed)
     return out, dig
+
+
+def _merge_audit_file(path, data, allowed, out):
+    gen = read_table(path, AUDIT)
+    digest = next(gen)
+    seen = set()
+    for i, (key, gold) in gen:
+        if key not in data or key in seen:
+            raise Invalid(
+                f"audit row {i}: unknown or duplicate ticket ID within one file"
+            )
+        if gold and gold not in allowed:
+            raise Invalid(f"audit row {i}: unknown audited destination")
+        seen.add(key)
+        if not gold:
+            continue  # blank follow-up rows never erase prior evidence
+        if key in out and out[key] != gold:
+            raise Invalid(
+                f"audit row {i}: conflicting nonblank decisions across audit exports"
+            )
+        out[key] = gold
+    return digest
 
 
 def audits(paths, data, allowed):
@@ -275,25 +314,7 @@ def audits(paths, data, allowed):
     if not 1 <= len(paths) <= 8:
         raise Invalid("use no more than eight audit exports in one review")
     out = {}
-    digests = []
-    for path in paths:
-        gen = read_table(path, AUDIT)
-        digests.append(next(gen))
-        seen = set()
-        for i, (key, gold) in gen:
-            if key not in data or key in seen:
-                raise Invalid(
-                    f"audit row {i}: unknown or duplicate ticket ID within one file"
-                )
-            if gold and gold not in allowed:
-                raise Invalid(f"audit row {i}: unknown audited destination")
-            seen.add(key)
-            if gold:
-                if key in out and out[key] != gold:
-                    raise Invalid(
-                        f"audit row {i}: conflicting nonblank decisions across audit exports"
-                    )
-                out[key] = gold  # blank follow-up rows never erase prior evidence
+    digests = [_merge_audit_file(path, data, allowed, out) for path in paths]
     return out, sorted(set(digests))
 
 
@@ -440,74 +461,16 @@ def _bounds(plan, scope, stats, n_scopes):
         )
 
 
-def assess_rows(plan, staff, r, aa, bb, truth):
-    c = cost_limits(plan)
-    physical = {k: [0, 0, 0, 0, 0] for k in staff}
-    scopes = [None, *sorted({g for _, g in staff})]
-    unique = len({item.group for item in r.values()}) == len(r)
-    stats = {s: [Moments() for _ in range(10)] for s in scopes}
-    grouped = {s: {} for s in scopes} if not unique else None
-    changed_errors = Counter()
-    states = Counter()
-    known_wrong = Counter()
-    unknown_auto = Counter()
-    todo = []
-    paired = []
-    for k, ticket in r.items():
-        a, b = aa.get(k, MISSING), bb.get(k, MISSING)
-        y = truth.get(k)
-        ar, br = a.target is None, b.target is None
-        ua, ub = a.mode in ("error", "absent"), b.mode in ("error", "absent")
-        group = physical[(ticket.block, ticket.team)]
-        group[0] += 1
-        group[1] += ar
-        group[2] += br
-        group[3] += ua
-        group[4] += ub
-        states.update([("baseline", a.mode), ("candidate", b.mode)])
-        for m, route in (("baseline", a), ("candidate", b)):
-            if route.target is not None:
-                if y is None:
-                    unknown_auto[m] += 1
-                elif route.target != y:
-                    known_wrong[m] += 1
-        wl, wh, cl, ch = loss_range(a.target, b.target, y, c)
-        v = (
-            wl,
-            wh,
-            cl,
-            ch,
-            float(y is None),
-            float(y is None),
-            float(ua),
-            float(ua),
-            float(ub),
-            float(ub),
-        )
-        for scope in (None, ticket.team):
-            if unique:
-                for m, obs in zip(stats[scope], v):
-                    m.add(100 * obs)
-            else:
-                g = grouped[scope].setdefault(ticket.group, [0.0] * 11)
-                for j, obs in enumerate(v):
-                    g[j] += obs
-                g[10] += 1
-        if y is None:
-            # Can shrink paired/candidate error uncertainty; does not reveal model output to adjudicator.
-            priority = max(0.0, ch - cl) + c["wrong"] * (wh - wl)
-            todo.append((-priority, k))
-        elif not br and b.target != y and (ar or a.target == y):
-            changed_errors[(ticket.team, y, b.target)] += 1
-            paired.append(
-                (k, ticket.block, ticket.team, y, a.mode, a.target or "", b.target)
-            )
-    if grouped is not None:
-        for scope, v in grouped.items():
-            for g in v.values():
-                for j, s in enumerate(stats[scope]):
-                    s.add(100 * g[j] / g[10])
-    gates = [g for s in scopes for g in _bounds(plan, s, stats[s], len(scopes))]
+def _tally_arm_route(arm, route, truth, unknown_auto, known_wrong):
+    if route.target is None:
+        return
+    if truth is None:
+        unknown_auto[arm] += 1
+    elif route.target != truth:
+        known_wrong[arm] += 1
+
+
+def _build_shift_loads(staff, physical):
     loads = []
     for (block, team), (avail, one) in sorted(staff.items()):
         n, a, b, missing_a, missing_b = physical[(block, team)]
@@ -529,6 +492,64 @@ def assess_rows(plan, staff, r, aa, bb, truth):
                 "candidate_review_slots": avail // one,
             }
         )
+    return loads
+
+
+def assess_rows(plan, staff, r, aa, bb, truth):
+    c = cost_limits(plan)
+    physical = {k: [0, 0, 0, 0, 0] for k in staff}
+    scopes = [None, *sorted({g for _, g in staff})]
+    unique = len({item.group for item in r.values()}) == len(r)
+    populations = PopulationMoments(scopes, 10, unique)
+    changed_errors = Counter()
+    states = Counter()
+    known_wrong = Counter()
+    unknown_auto = Counter()
+    todo = []
+    paired = []
+    for k, ticket in r.items():
+        a, b = aa.get(k, MISSING), bb.get(k, MISSING)
+        y = truth.get(k)
+        ar, br = a.target is None, b.target is None
+        ua, ub = a.mode in ("error", "absent"), b.mode in ("error", "absent")
+        group = physical[(ticket.block, ticket.team)]
+        group[0] += 1
+        group[1] += ar
+        group[2] += br
+        group[3] += ua
+        group[4] += ub
+        states.update([("baseline", a.mode), ("candidate", b.mode)])
+        _tally_arm_route("baseline", a, y, unknown_auto, known_wrong)
+        _tally_arm_route("candidate", b, y, unknown_auto, known_wrong)
+
+        wl, wh, cl, ch = loss_range(a.target, b.target, y, c)
+        v = (
+            wl,
+            wh,
+            cl,
+            ch,
+            float(y is None),
+            float(y is None),
+            float(ua),
+            float(ua),
+            float(ub),
+            float(ub),
+        )
+        populations.add(None, ticket.group, v)
+        populations.add(ticket.team, ticket.group, v)
+
+        if y is None:
+            # Can shrink paired/candidate error uncertainty; does not reveal model output to adjudicator.
+            priority = max(0.0, ch - cl) + c["wrong"] * (wh - wl)
+            todo.append((-priority, k))
+        elif not br and b.target != y and (ar or a.target == y):
+            changed_errors[(ticket.team, y, b.target)] += 1
+            paired.append(
+                (k, ticket.block, ticket.team, y, a.mode, a.target or "", b.target)
+            )
+    stats = populations.finalize()
+    gates = [g for s in scopes for g in _bounds(plan, s, stats[s], len(scopes))]
+    loads = _build_shift_loads(staff, physical)
     out = {
         "decision": classify_review(loads, gates, len(truth)),
         "support": {

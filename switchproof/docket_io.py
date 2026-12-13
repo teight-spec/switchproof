@@ -97,45 +97,51 @@ def archive(folder, state, attribution=None):
     return buf.getvalue()
 
 
+def _read_docket_zip_entry(zf, obj, seen_names):
+    name = obj.filename
+    valid_name = name in (ROOT, "DATA-NOTICE.txt") or EVENT_FILE.fullmatch(name)
+    if (
+        name in seen_names
+        or not valid_name
+        or (obj.flag_bits & 1)
+        or obj.file_size > EVENT_LIMIT
+    ):
+        raise Invalid(
+            "archive must contain only unique, unlocked, bounded docket receipt files"
+        )
+    seen_names.add(name)
+    with zf.open(obj) as reader:
+        data = reader.read(EVENT_LIMIT + 1)
+    if len(data) != obj.file_size or len(data) > EVENT_LIMIT:
+        raise Invalid("incomplete archive receipt")
+    return name, data
+
+
+def _extract_docket_zip(blob, target_dir):
+    with ZipFile(BytesIO(blob)) as zf:
+        info = zf.infolist()
+        if not 1 <= len(info) <= 18 or sum(f.file_size for f in info) > READER_BYTES:
+            raise Invalid(
+                "archive exceeds the Studio reader limit; use CLI report for this docket"
+            )
+        seen_names = set()
+        attribution = None
+        for obj in info:
+            name, data = _read_docket_zip_entry(zf, obj, seen_names)
+            if name == "DATA-NOTICE.txt":
+                if len(data) > 32768:
+                    raise Invalid("data notice exceeds its text limit")
+                attribution = data.decode("utf-8")
+            else:
+                (target_dir / name).write_bytes(data)
+        return attribution
+
+
 def archive_summary(blob, anchor, head):
     try:
-        with TemporaryDirectory() as temp, ZipFile(BytesIO(blob)) as z:
+        with TemporaryDirectory() as temp:
             p = Path(temp)
-            info = z.infolist()
-            if (
-                not 1 <= len(info) <= 18
-                or sum(f.file_size for f in info) > READER_BYTES
-            ):
-                raise Invalid(
-                    "archive exceeds the Studio reader limit; use CLI report for this docket"
-                )
-            names = set()
-            attribution = None
-            for obj in info:
-                name = obj.filename
-                if (
-                    name in names
-                    or (
-                        name not in (ROOT, "DATA-NOTICE.txt")
-                        and not EVENT_FILE.fullmatch(name)
-                    )
-                    or obj.flag_bits & 1
-                    or obj.file_size > EVENT_LIMIT
-                ):
-                    raise Invalid(
-                        "archive must contain only unique, unlocked, bounded docket receipt files"
-                    )
-                names.add(name)
-                with z.open(obj) as r:
-                    data = r.read(EVENT_LIMIT + 1)
-                    if len(data) != obj.file_size or len(data) > EVENT_LIMIT:
-                        raise Invalid("incomplete archive receipt")
-                if name == "DATA-NOTICE.txt":
-                    if len(data) > 32768:
-                        raise Invalid("data notice exceeds its text limit")
-                    attribution = data.decode("utf-8")
-                else:
-                    (p / name).write_bytes(data)
+            attribution = _extract_docket_zip(blob, p)
             state = load(p, anchor, head)
             origin, default = bundled_reference(state)
             return summary(

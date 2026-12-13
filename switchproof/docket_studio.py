@@ -119,6 +119,7 @@ READER_BODY = """
 <div class="columns"><label>Plan anchor <input id="anchor" spellcheck="false" autocomplete="off" maxlength="64" placeholder="64-character SHA-256"></label><label>Expected latest receipt <input id="head" spellcheck="false" autocomplete="off" maxlength="64" placeholder="64-character SHA-256"></label></div>
 <div><button id="open-docket" class="button" type="submit">Verify and open</button></div></form>
 <p id="result-status" role="status" aria-live="polite" class="status-banner"></p><p id="result-links" class="reaction"></p></section>
+<details><summary>How to create a docket ZIP and get the two SHA-256 pins</summary><p>This reader is strictly read-only. To record a new multi-window shadow campaign from your terminal:</p><ol class="small"><li><code>switchproof docket new --plan plan.json --calibration cal.csv.gz --out ledger</code> (prints the 64-character <b>Plan anchor</b>)</li><li><code>switchproof docket capture ledger --anchor &lt;ANCHOR&gt; --head &lt;HEAD&gt; --window w1 --attempts w1.attempts.csv.gz</code> (prints the new <b>head</b>)</li><li><code>switchproof docket close ledger --anchor &lt;ANCHOR&gt; --head &lt;HEAD&gt; --window w1 --attempts w1.attempts.csv.gz --labels w1.labels.csv.gz</code> (updates <b>head</b>)</li><li><code>switchproof docket archive ledger --anchor &lt;ANCHOR&gt; --head &lt;LATEST_HEAD&gt; --out docket.zip</code> (creates the ZIP opened above)</li></ol></details>
 <details><summary>About the two replays</summary><p>Both use actual supervised predictions from the UCI Optical Recognition of Handwritten Digits corpus. Timing and timeout/missingness conditions are intentionally simulated. The adverse second window shows how an apparently healthy rollout can hide incomplete outcomes. These are not independent datasets or production latency measurements.</p></details>
 """
 
@@ -213,7 +214,7 @@ def reader_html():
         extra_css=READER_CSS,
         skip_href="#main",
         skip_label="Skip to the release reader",
-        header_right='<nav aria-label="Workspaces" class="workspace-nav"><a href="../routing/">Ticket routing</a><a href="../">One-off comparison</a><span class="meta">2.0</span></nav>',
+        header_right='<nav aria-label="Workspaces" class="workspace-nav"><a href="../routing/" title="Ticket routing with shift review capacity">Ticket routing (3.1)</a><span aria-current="page">Shadow docket reader (2.0)</span><a href="../" title="Single-pass selective classifier comparison">One-off comparison (1.0)</a></nav>',
         footer="Private release reader · no cloud upload · stop the app with Ctrl+C",
         script=READER_SCRIPT,
     ).encode()

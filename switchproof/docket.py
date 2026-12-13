@@ -250,6 +250,76 @@ def verify_capture(rec, ledger):
         raise Invalid("service counts exceed attempts")
 
 
+def _verify_closed_gate(gate, scope, guardrail, expected_cap, max_groups, min_groups):
+    keys(gate, METRIC_KEYS, "metric")
+    if (gate["scope"], gate["guardrail"], gate["cap"]) != (
+        scope,
+        guardrail,
+        expected_cap,
+    ):
+        raise Invalid("metric does not match frozen release policy")
+    q = int_count(gate["groups"], 0, max_groups, "gate groups")
+    if scope is None and q != max_groups:
+        raise Invalid("overall groups must match capture")
+    left = number(gate["low"], "lower bound", -1e9, 1e9)
+    right = number(gate["high"], "upper bound", left, 1e9)
+    tolerance = 1e-8
+    if q:
+        a = number(
+            gate["sample_low"],
+            "observed lower",
+            left - tolerance,
+            right + tolerance,
+        )
+        number(
+            gate["sample_high"], "observed upper", a - tolerance, right + tolerance
+        )
+    elif gate["sample_low"] is not None or gate["sample_high"] is not None:
+        raise Invalid("an empty scope cannot have estimated outcomes")
+    state = gate["state"]
+    if state not in GATE_STATES or (q < min_groups) != (state == "thin"):
+        raise Invalid("invalid supported gate state")
+    cap = gate["cap"]
+    inconsistent = (
+        (state == "fail" and left < cap - tolerance)
+        or (state == "pass" and right > cap + tolerance)
+        or (
+            state == "uncertain"
+            and (left > cap + tolerance or right < cap - tolerance)
+        )
+    )
+    if inconsistent:
+        raise Invalid("gate status inconsistent with its bounds")
+
+
+def _verify_paired_movements(movements, observed):
+    if not isinstance(movements, list) or len(movements) > 9:
+        raise Invalid("invalid transition table")
+    combinations = set()
+    matched = 0
+    for x in movements:
+        keys(x, ("baseline", "challenger", "rows"), "known transition")
+        a, b = x["baseline"], x["challenger"]
+        if a not in ACTIONS or b not in ACTIONS or (a, b) in combinations:
+            raise Invalid("invalid paired transition")
+        combinations.add((a, b))
+        matched += int_count(x["rows"], 1, observed, "paired count")
+    if matched != observed:
+        raise Invalid("paired table must account for every labelled attempt")
+
+
+def _verify_wrong_patterns(patterns, observed):
+    if not isinstance(patterns, list) or len(patterns) > 8:
+        raise Invalid("invalid known failure summary")
+    for x in patterns:
+        keys(x, ("scope", "expected", "routed_to", "before", "rows"), "known failure")
+        for k in ("scope", "expected", "routed_to"):
+            safe_text(x[k], k)
+        if x["before"] not in ("review", "correct"):
+            raise Invalid("planned output only includes new wrong automatic actions")
+        int_count(x["rows"], 1, observed, "new mistakes")
+
+
 def verify_close(rec, ledger):
     keys(
         rec,
@@ -292,68 +362,13 @@ def verify_close(rec, ledger):
         ledger.launch["service_breach_per_100"],
         ledger.launch["label_missing_per_100"],
     )
+    max_groups = prior["preview"]["groups"]
     for i, (gate, (scope, k)) in enumerate(zip(gates, expected)):
-        keys(gate, METRIC_KEYS, "metric")
-        if (gate["scope"], gate["guardrail"], gate["cap"]) != (
-            scope,
-            k,
-            caps[i % len(GATES)],
-        ):
-            raise Invalid("metric does not match frozen release policy")
-        q = int_count(gate["groups"], 0, prior["preview"]["groups"], "gate groups")
-        if scope is None and q != prior["preview"]["groups"]:
-            raise Invalid("overall groups must match capture")
-        left = number(gate["low"], "lower bound", -1e9, 1e9)
-        right = number(gate["high"], "upper bound", left, 1e9)
-        tolerance = 1e-8
-        if q:
-            a = number(
-                gate["sample_low"],
-                "observed lower",
-                left - tolerance,
-                right + tolerance,
-            )
-            number(
-                gate["sample_high"], "observed upper", a - tolerance, right + tolerance
-            )
-        elif gate["sample_low"] is not None or gate["sample_high"] is not None:
-            raise Invalid("an empty scope cannot have estimated outcomes")
-        s = gate["state"]
-        if s not in GATE_STATES or (q < p["minimum_groups"]) != (s == "thin"):
-            raise Invalid("invalid supported gate state")
-        if (
-            (s == "fail" and left < gate["cap"] - tolerance)
-            or (s == "pass" and right > gate["cap"] + tolerance)
-            or (
-                s == "uncertain"
-                and (left > gate["cap"] + tolerance or right < gate["cap"] - tolerance)
-            )
-        ):
-            raise Invalid("gate status inconsistent with its bounds")
-    movements = m["known_paired_movements"]
-    if not isinstance(movements, list) or len(movements) > 9:
-        raise Invalid("invalid transition table")
-    combinations = set()
-    matched = 0
-    for x in movements:
-        keys(x, ("baseline", "challenger", "rows"), "known transition")
-        a, b = x["baseline"], x["challenger"]
-        if a not in ACTIONS or b not in ACTIONS or (a, b) in combinations:
-            raise Invalid("invalid paired transition")
-        combinations.add((a, b))
-        matched += int_count(x["rows"], 1, observed, "paired count")
-    if matched != observed:
-        raise Invalid("paired table must account for every labelled attempt")
-    patterns = m["new_wrong_patterns"]
-    if not isinstance(patterns, list) or len(patterns) > 8:
-        raise Invalid("invalid known failure summary")
-    for x in patterns:
-        keys(x, ("scope", "expected", "routed_to", "before", "rows"), "known failure")
-        for k in ("scope", "expected", "routed_to"):
-            safe_text(x[k], k)
-        if x["before"] not in ("review", "correct"):
-            raise Invalid("planned output only includes new wrong automatic actions")
-        int_count(x["rows"], 1, observed, "new mistakes")
+        _verify_closed_gate(
+            gate, scope, k, caps[i % len(GATES)], max_groups, p["minimum_groups"]
+        )
+    _verify_paired_movements(m["known_paired_movements"], observed)
+    _verify_wrong_patterns(m["new_wrong_patterns"], observed)
 
 
 def verify_review(rec, ledger):
@@ -377,10 +392,13 @@ def verify_review(rec, ledger):
         raise Invalid("manual acceptance requires every planned guardrail to clear")
 
 
-def load(folder, anchor, expected_head=None):
-    literal_digest(anchor, "docket anchor")
-    if expected_head is not None:
-        literal_digest(expected_head, "expected docket head")
+WINDOW_STEP_VERIFIERS = {
+    "capture": verify_capture,
+    "close": verify_close,
+}
+
+
+def _load_root_lock(folder, anchor):
     if not folder.is_dir() or folder.is_symlink():
         raise Invalid("docket should be a regular directory")
     core = leaf(folder / ROOT, EVENT_LIMIT)
@@ -415,7 +433,10 @@ def load(folder, anchor, expected_head=None):
     hash_list(c["cases"], "calibration cases")
     if len(c["groups"]) > len(c["cases"]):
         raise Invalid("invalid calibration group count")
-    s = Ledger(plan, c, anchor, anchor, [], [], set(c["cases"]), set(c["groups"]))
+    return Ledger(plan, c, anchor, anchor, [], [], set(c["cases"]), set(c["groups"]))
+
+
+def _collect_event_files(folder, max_windows):
     eventfiles = []
     for child in folder.iterdir():
         if child.name in (ROOT, ".DS_Store"):
@@ -423,51 +444,61 @@ def load(folder, anchor, expected_head=None):
         if not EVENT_FILE.fullmatch(child.name):
             raise Invalid("unexpected docket file; keep exports outside the ledger")
         eventfiles.append(child)
-    if len(eventfiles) > 2 * len(plan["windows"]) + 1:
+    if len(eventfiles) > 2 * max_windows + 1:
         raise Invalid("too many receipts for the frozen schedule")
-    for i, path in enumerate(sorted(eventfiles), 1):
-        if path.name != f"{i:04d}.json" or s.disposition:
-            raise Invalid("missing/out-of-order event or append after disposition")
-        raw = leaf(path, EVENT_LIMIT)
-        event = parse_json(raw)
-        keys(
-            event,
-            ("kind", "version", "seq", "anchor", "parent", "step", "window", "record"),
-            "event",
+    return sorted(eventfiles)
+
+
+def _apply_event_file(ledger, seq, path):
+    if path.name != f"{seq:04d}.json" or ledger.disposition:
+        raise Invalid("missing/out-of-order event or append after disposition")
+    raw = leaf(path, EVENT_LIMIT)
+    event = parse_json(raw)
+    keys(
+        event,
+        ("kind", "version", "seq", "anchor", "parent", "step", "window", "record"),
+        "event",
+    )
+    if (
+        event["kind"] != "switchproof.docket-event"
+        or event["version"] != 2
+        or type(event["seq"]) is not int
+        or event["seq"] != seq
+        or (event["anchor"], event["parent"]) != (ledger.anchor, ledger.head)
+    ):
+        raise Invalid(
+            f"{path.name}: receipt does not follow the previous validated event"
         )
-        if (
-            event["kind"] != "switchproof.docket-event"
-            or event["version"] != 2
-            or type(event["seq"]) is not int
-            or event["seq"] != i
-            or (event["anchor"], event["parent"]) != (anchor, s.head)
-        ):
-            raise Invalid(
-                f"{path.name}: receipt does not follow the previous validated event"
-            )
-        step = event["step"]
-        if step == "review":
-            if event["window"] is not None:
-                raise Invalid("review must not be attached to an individual window")
-            verify_review(event["record"], s)
-        elif step in ("capture", "close"):
-            w = s.next_capture(step)
-            if event["window"] != w["name"]:
-                raise Invalid("unexpected window for the scheduled step")
-            if step == "capture":
-                verify_capture(event["record"], s)
-            else:
-                verify_close(event["record"], s)
-        else:
-            raise Invalid("unknown docket event")
-        s.head = sha(raw)
-        s.hashes.append(s.head)
-        s.events.append(event)
-    if expected_head is not None and s.head != expected_head:
+    step = event["step"]
+    if step == "review":
+        if event["window"] is not None:
+            raise Invalid("review must not be attached to an individual window")
+        verify_review(event["record"], ledger)
+    elif step in WINDOW_STEP_VERIFIERS:
+        w = ledger.next_capture(step)
+        if event["window"] != w["name"]:
+            raise Invalid("unexpected window for the scheduled step")
+        WINDOW_STEP_VERIFIERS[step](event["record"], ledger)
+    else:
+        raise Invalid("unknown docket event")
+    ledger.head = sha(raw)
+    ledger.hashes.append(ledger.head)
+    ledger.events.append(event)
+
+
+def load(folder, anchor, expected_head=None):
+    literal_digest(anchor, "docket anchor")
+    if expected_head is not None:
+        literal_digest(expected_head, "expected docket head")
+    ledger = _load_root_lock(folder, anchor)
+    paths = _collect_event_files(folder, len(ledger.launch["windows"]))
+    for i, path in enumerate(paths, 1):
+        _apply_event_file(ledger, i, path)
+    if expected_head is not None and ledger.head != expected_head:
         raise Invalid(
             "docket head differs: modified, truncated, or the operator has a stale receipt"
         )
-    return s
+    return ledger
 
 
 def envelope(ledger, step, name, body):

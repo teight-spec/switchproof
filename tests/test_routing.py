@@ -307,6 +307,41 @@ class Mechanics(unittest.TestCase):
         self.assertEqual(report["gates"][0]["groups"], 2)
         self.assertEqual(report["gates"][0]["observed_low"], 50)
 
+    def test_routing_view_explains_confidence_min_groups_and_folds_passing_teams(self):
+        from switchproof import routing_view
+
+        d, _, _ = scenario("incomplete")
+        html_en = routing_view.render(d)
+        html_zh = routing_view.render(d, chinese=True)
+        min_g = f"{d['plan']['risk']['minimum_groups']:,}"
+        conf_pct = f"{100 * d['plan']['risk']['confidence']:.1f}%"
+        self.assertIn(conf_pct, html_en)
+        self.assertIn(min_g, html_en)
+        self.assertIn("Incumbent (tickets / total min)", html_en)
+        self.assertIn(conf_pct, html_zh)
+        self.assertIn(min_g, html_zh)
+
+        # Synthesize 3+ teams (>15 gates) with one unresolved scope and two passing scopes
+        extra_gates = list(d["gates"])
+        for team in ("tier1-pass-a", "tier1-pass-b"):
+            for m in routing.GATES:
+                extra_gates.append(
+                    {
+                        "scope": team,
+                        "metric": m,
+                        "groups": 300,
+                        "low": 0.0,
+                        "high": 1.0,
+                        "cap": 10.0,
+                        "observed_low": 0.2,
+                        "observed_high": 0.2,
+                        "status": "pass",
+                    }
+                )
+        multi_doc = {**d, "gates": extra_gates}
+        folded_html = routing_view.render(multi_doc)
+        self.assertIn("fully passing team scopes", folded_html)
+
 
 class OperatorHandoff(unittest.TestCase):
     """A fresh team can finish someone else's preprocessed work, without importing raw tickets."""

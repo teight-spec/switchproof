@@ -389,19 +389,60 @@ class Moments:
         ) + 7 * span * t / (3 * (self.n - 1))
 
 
+class PopulationMoments:
+    """Accumulate equal-weighted source-group moments across declared scopes."""
+
+    def __init__(self, scopes, width, unique_groups):
+        self._width = width
+        self._unique = unique_groups
+        self._stats = {s: [Moments() for _ in range(width)] for s in scopes}
+        self._grouped = None if unique_groups else {s: {} for s in scopes}
+
+    def add(self, scope, group_id, values):
+        if scope not in self._stats:
+            return
+        if self._unique:
+            for stat, val in zip(self._stats[scope], values):
+                stat.add(100 * val)
+            return
+        acc = self._grouped[scope].setdefault(group_id, [0.0] * (self._width + 1))
+        for idx, val in enumerate(values):
+            acc[idx] += val
+        acc[self._width] += 1
+
+    def finalize(self):
+        if self._unique:
+            return self._stats
+        for scope, groups in self._grouped.items():
+            target = self._stats[scope]
+            for acc in groups.values():
+                count = acc[self._width]
+                for idx in range(self._width):
+                    target[idx].add(acc[idx] * 100 / count)
+        return self._stats
+
+
+def _classify_moment_state(n, lower, upper, limit, min_groups):
+    if n < min_groups:
+        return "thin"
+    if lower > limit:
+        return "fail"
+    if upper <= limit:
+        return "pass"
+    return "uncertain"
+
+
 def window_summary(rows, truth, late, launch, frozen):
     p = launch["policy"]
     c = p["costs"]
     scopes = p["required_slices"]
     unique = len({r.group for r in rows.values()}) == len(rows)
-    populations = {
-        s: ([Moments() for _ in range(10)] if unique else {}) for s in (None, *scopes)
-    }
+    populations = PopulationMoments((None, *scopes), 10, unique)
 
     introduced = Counter()
     movement = Counter()
     for k, x in rows.items():
-        a, b, sa, sb = actions(x, launch, frozen)
+        a, b, _, sb = actions(x, launch, frozen)
         y = truth.get(k)
         wl, wh, cl, ch = loss_range(a, b, y, c)
         obs = (
@@ -416,24 +457,16 @@ def window_summary(rows, truth, late, launch, frozen):
             float(y is None),
             float(y is None),
         )
-        for scope in (None, x.segment):
-            if scope not in populations:
-                continue
-            store = populations[scope]
-            if unique:
-                for stat, value in zip(store, obs):
-                    stat.add(100 * value)
-            else:
-                columns = store.setdefault(x.group, [0.0] * 11)
-                for j, value in enumerate(obs):
-                    columns[j] += value
-                columns[10] += 1
-        if y is not None:
-            qa = "review" if a is None else ("correct" if a == y else "wrong")
-            qb = "review" if b is None else ("correct" if b == y else "wrong")
-            movement[(qa, qb)] += 1
-            if qb == "wrong" and qa != "wrong":
-                introduced[(x.segment, y, b, qa)] += 1
+        populations.add(None, x.group, obs)
+        populations.add(x.segment, x.group, obs)
+        if y is None:
+            continue
+        qa = "review" if a is None else ("correct" if a == y else "wrong")
+        qb = "review" if b is None else ("correct" if b == y else "wrong")
+        movement[(qa, qb)] += 1
+        if qb == "wrong" and qa != "wrong":
+            introduced[(x.segment, y, b, qa)] += 1
+
     cap = dict(
         zip(
             GATES,
@@ -463,14 +496,7 @@ def window_summary(rows, truth, late, launch, frozen):
         / (1 - p["confidence"])
     )
     gates = []
-    for scope, store in populations.items():
-        if unique:
-            stats = store
-        else:
-            stats = [Moments() for _ in range(10)]
-            for row in store.values():
-                for j in range(10):
-                    stats[j].add(row[j] * 100 / row[10])
+    for scope, stats in populations.finalize().items():
         n = stats[0].n
         for j, g in enumerate(GATES):
             a, b = stats[2 * j : 2 * j + 2]
@@ -478,15 +504,6 @@ def window_summary(rows, truth, late, launch, frozen):
             lower = max(lo, a.mean - a.radius(hi - lo, penalty)) if n >= 2 else lo
             upper = min(hi, b.mean + b.radius(hi - lo, penalty)) if n >= 2 else hi
             limit = cap[g]
-            decision = (
-                "thin"
-                if n < p["minimum_groups"]
-                else (
-                    "fail"
-                    if lower > limit
-                    else ("pass" if upper <= limit else "uncertain")
-                )
-            )
             gates.append(
                 {
                     "scope": scope,
@@ -497,7 +514,9 @@ def window_summary(rows, truth, late, launch, frozen):
                     "sample_high": b.mean if n else None,
                     "low": lower,
                     "high": upper,
-                    "state": decision,
+                    "state": _classify_moment_state(
+                        n, lower, upper, limit, p["minimum_groups"]
+                    ),
                 }
             )
     return {
