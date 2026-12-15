@@ -1,8 +1,22 @@
 # Switchproof · Ticket routing review
 
-**Before replacing a ticket router, replay both policies on the same past
-tickets. See the wrong routes and the exact team and shift that would run
-out of review time.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-2f6f4f?style=flat-square)](LICENSE)
+[![Verify](https://github.com/teight-spec/switchproof/actions/workflows/verify.yml/badge.svg)](https://github.com/teight-spec/switchproof/actions/workflows/verify.yml)
+
+**换掉票据路由器之前，先在历史票据上回放两套策略**：看错分去了哪，以及哪个团队、哪个班次会被人审时间卡住。
+
+![switchproof 离线发布评审流水线示意](docs/assets/architecture.svg)
+
+*示意图：预注册校准 → 留出集复现 → 班次约束检查；不是界面截图，Studio 界面截图待补。*
+
+## 30 秒入口
+
+- **跑起来**：`python3 switchproof.pyz studio`（Python 3.10+，零依赖、无账号、无服务）；或[下载最新 zipapp](https://github.com/teight-spec/switchproof/releases/latest/download/switchproof.pyz)
+- **直接看结论**：下载 [routing brief 示例](https://github.com/teight-spec/switchproof/releases/latest/download/routing-reviews.zip)，打开 `constrained/review.zh.html`
+- **看它为什么不能只看一个总分**：[docs/ROUTING-THESIS.md](docs/ROUTING-THESIS.md) · [docs/ROUTING-VALIDATION.md](docs/ROUTING-VALIDATION.md)
+- **许可证**：[MIT](LICENSE) 覆盖原创代码与文档；**示例数据**（MASSIVE / UCI Optdigits / BANKING77 及派生预测表）仍按 [CC BY 4.0](switchproof/sample/LICENSE-CC-BY-4.0.txt) 及各自 NOTICE 使用，详见 [RIGHTS.md](RIGHTS.md)
+
+---
 
 [中文说明](README.zh-CN.md) · [Use your own exports](docs/ROUTING-INPUTS.md) ·
 [When to use it instead of SQL](docs/ROUTING-THESIS.md) · [Study and raw reproduction](studies/banking-routing/README.md)
@@ -82,3 +96,7 @@ python3 -m unittest discover -s tests -v
 python3 scripts/build.py
 python3 scripts/check_routing_cli.py dist/switchproof.pyz
 ```
+
+## License
+
+Original Switchproof code and documentation: [MIT](LICENSE) © 2026 teight-spec. Sample datasets and derived prediction tables remain under their upstream licenses; see [RIGHTS.md](RIGHTS.md).

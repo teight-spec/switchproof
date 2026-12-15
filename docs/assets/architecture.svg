@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="switchproof 离线发布评审流水线示意图">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a9199"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="400" rx="18" fill="#f7f5ef"/>
+  <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif">
+    <text x="36" y="42" font-size="14" fill="#5c6570">switchproof · 离线发布评审流水线（示意，非界面截图）</text>
+
+    <rect x="24" y="100" width="180" height="108" rx="12" fill="#ffffff" stroke="#d9d4c7" stroke-width="1.5"/>
+    <text x="42" y="132" font-size="16" font-weight="600" fill="#1f2328">1 · 输入</text>
+    <text x="42" y="162" font-size="12.5" fill="#5c6570">历史票据导出</text>
+    <text x="42" y="184" font-size="12.5" fill="#5c6570">新旧策略 · 人员班次</text>
+
+    <rect x="242" y="100" width="190" height="108" rx="12" fill="#ffffff" stroke="#d9d4c7" stroke-width="1.5"/>
+    <text x="260" y="132" font-size="16" font-weight="600" fill="#1f2328">2 · Preflight</text>
+    <text x="260" y="162" font-size="12.5" fill="#5c6570">导出文件与凭据检查</text>
+    <text x="260" y="184" font-size="12.5" fill="#5c6570">区分缺失与声明错误</text>
+
+    <rect x="470" y="100" width="200" height="108" rx="12" fill="#e6f2ef" stroke="#0f766e" stroke-width="1.5"/>
+    <text x="488" y="132" font-size="16" font-weight="600" fill="#0b4f4a">3 · 校准锁定</text>
+    <text x="488" y="162" font-size="12.5" fill="#0b4f4a">SHA-256 预注册锁</text>
+    <text x="488" y="184" font-size="12.5" fill="#0b4f4a">冻结阈值 / 成本策略</text>
+
+    <rect x="708" y="100" width="210" height="108" rx="12" fill="#ffffff" stroke="#d9d4c7" stroke-width="1.5"/>
+    <text x="726" y="132" font-size="16" font-weight="600" fill="#1f2328">4 · 留出集复现</text>
+    <text x="726" y="162" font-size="12.5" fill="#5c6570">配对成本差置信区间</text>
+    <text x="726" y="184" font-size="12.5" fill="#5c6570">受保护切片门槛</text>
+
+    <rect x="956" y="100" width="216" height="108" rx="12" fill="#fdf1e3" stroke="#b45309" stroke-width="1.5"/>
+    <text x="974" y="132" font-size="16" font-weight="600" fill="#7c4a12">5 · 评审结论</text>
+    <text x="974" y="162" font-size="12.5" fill="#7c4a12">点名卡住的班次与差额</text>
+    <text x="974" y="184" font-size="12.5" fill="#7c4a12">可分享简报 + 内部清单</text>
+
+    <line x1="204" y1="154" x2="236" y2="154" stroke="#8a9199" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <line x1="432" y1="154" x2="464" y2="154" stroke="#8a9199" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <line x1="670" y1="154" x2="702" y2="154" stroke="#8a9199" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <line x1="918" y1="154" x2="950" y2="154" stroke="#8a9199" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+    <rect x="242" y="252" width="428" height="74" rx="12" fill="#fdf1e3" stroke="#b45309" stroke-width="1.5"/>
+    <text x="262" y="282" font-size="16" font-weight="600" fill="#7c4a12">缺失独立标签 → 要求裁定</text>
+    <text x="262" y="306" font-size="13" fill="#7c4a12">不默认这些案例正确，也不授权部署</text>
+
+    <text x="36" y="372" font-size="13" fill="#5c6570">纯标准库 zipapp · Python 3.10+ · 无服务 / 无 API Key · 不读审计、不批准上线。</text>
+  </g>
+</svg>
