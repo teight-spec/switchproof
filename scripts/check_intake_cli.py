@@ -171,8 +171,14 @@ def sql_comparator(f, labels):
           ORDER BY bb DESC,p.block,p.team
         """).fetchall()
         block, team, attempts, aa, bb, *_ = rows[0]
+        n_groups, repeated, largest = db.execute("""
+          SELECT COUNT(*), SUM(n > 1), MAX(n) FROM
+          (SELECT COUNT(*) AS n FROM roster GROUP BY g)
+        """).fetchone()
         return {
             "attempted": n,
+            "roster_groups": {"declared": n_groups, "with_multiple_tickets": repeated,
+                              "largest_ticket_count": largest},
             "receipt_overlap": overlap,
             "both_usable": usable,
             "arms": arms,

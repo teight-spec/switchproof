@@ -105,6 +105,23 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual(c["largest_candidate_gap"]["candidate_unavailable"], 2)
         self.assertIn("No comparable results", plain_text(d))
 
+    def test_roster_groups_use_all_attempts_without_disclosing_identifiers(self):
+        rows = [(f"t-{i}", "private-incident-opaque", "Peak", "frontline") for i in range(60)]
+        rows += [("t-60", "separate-a", "Peak", "frontline"), ("t-61", "separate-b", "Peak", "frontline")]
+        self.change("tickets", routing.to_csv(routing.ROSTER, rows))
+        for role in ("incumbent", "candidate"):
+            self.change(role, routing.to_csv(routing.RESULT_ACTION, ()))
+        d = self.check()
+        self.assertEqual(d["status"], "READY_TO_FREEZE")
+        self.assertEqual(d["coverage"]["attempted"], 62)
+        self.assertEqual(d["coverage"]["both_usable"], 0)
+        self.assertEqual(d["coverage"]["roster_groups"], {
+            "declared": 3, "with_multiple_tickets": 1, "largest_ticket_count": 60,
+        })
+        self.assertIn("largest has 60 tickets", plain_text(d))
+        self.assertNotIn(b"private-incident-opaque", dump(d))
+        self.assertEqual(browser_preflight(self.payload()), d)
+
     def test_denominator_authority_survives_header_only_results(self):
         for role in ("incumbent", "candidate"):
             self.change(role, routing.to_csv(routing.RESULT_ACTION, ()))

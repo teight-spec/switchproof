@@ -32,7 +32,10 @@ opens the built-in read-only rehearsal in two activations. For your data:
 2. **Check exports**, if you need to reconcile the files before freezing. The
    check identifies the first issue per source; correcting it may reveal later
    issues in that source. A returned error is a receipt, not a usable decision;
-   missing results remain in the attempted total. The check does not examine
+   missing results remain in the attempted total. The check also shows the number
+   of declared groups and the largest group without revealing its ID. If many
+   tickets came from one incident, confirm the roster owner grouped them before
+   freezing. A file check cannot establish statistical independence. It does not examine
    labels or show a release decision. Recheck after any upstream repair.
 3. **Freeze these inputs.** Download the lock and independently record its
    SHA-256 in your actual change ticket. Neither the tool nor this activity

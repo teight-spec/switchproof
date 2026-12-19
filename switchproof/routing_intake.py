@@ -129,7 +129,9 @@ def coverage(r, a, b):
     modes_a, modes_b = Counter(), Counter()
     shifts = defaultdict(lambda: [0, 0, 0])
     usable = 0
+    groups = Counter()
     for key, ticket in r.items():
+        groups[ticket.group] += 1
         x = a.get(key, routing.MISSING).mode
         y = b.get(key, routing.MISSING).mode
         pair[x != "absent", y != "absent"] += 1
@@ -156,6 +158,11 @@ def coverage(r, a, b):
             }
     return {
         "attempted": len(r),
+        "roster_groups": {
+            "declared": len(groups),
+            "with_multiple_tickets": sum(n > 1 for n in groups.values()),
+            "largest_ticket_count": max(groups.values(), default=0),
+        },
         "receipt_overlap": {
             "both": pair[True, True],
             "incumbent_only": pair[True, False],
@@ -193,12 +200,16 @@ def _plain_fix_inputs(doc):
 def _plain_ready_summary(doc):
     c = doc["coverage"]
     p = c["receipt_overlap"]
+    g = c["roster_groups"]
     lines = [
         "File checks passed. Nothing frozen; no labels read; not a release decision.",
         "Staffing follows the supplied blocks. Check the agreed workload event; ticket creation is intake only.",
         f"{c['attempted']:,} attempts · receipt rows: {p['both']:,} both, "
         f"{p['incumbent_only']:,} incumbent only, {p['candidate_only']:,} candidate only, {p['neither']:,} neither.",
         f"Usable decisions from both: {c['both_usable']:,}. An explicit error is a receipt but not usable.",
+        f"{g['declared']:,} declared groups; {g['with_multiple_tickets']:,} with multiple tickets; "
+        f"largest has {g['largest_ticket_count']:,} tickets. "
+        "Check that related tickets share a group; these input counts do not establish independence.",
     ]
     for k, m in c["arms"].items():
         lines.append(

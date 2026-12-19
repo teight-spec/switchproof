@@ -534,11 +534,13 @@ function showCheck(d) {
     const c = d.coverage;
     const p = c.receipt_overlap;
     const q = c.largest_candidate_gap;
+    const g = c.roster_groups;
     checkedPin = d.draft_lock_sha256;
     title.textContent = 'File checks passed.';
     summary.textContent = 'Nothing frozen and no labels read. Staffing uses the supplied blocks; check their workload event before relying on the result.';
     checkLine(detail, 'div', num(c.attempted) + ' attempted tickets', num(p.both) + ' receipts on both sides · ' + num(p.incumbent_only) + ' incumbent only · ' + num(p.candidate_only) + ' candidate only · ' + num(p.neither) + ' neither');
     checkLine(detail, 'div', num(c.both_usable) + ' usable decisions on both sides', 'A receipt with an explicit error still counts as unavailable.');
+    checkLine(detail, 'div', num(g.declared) + ' declared groups', num(g.with_multiple_tickets) + ' with multiple tickets · largest has ' + num(g.largest_ticket_count) + ' tickets. Check that related tickets share a group; these counts do not prove independence.');
     for (const [k, m] of Object.entries(c.arms)) {
       checkLine(detail, 'div', sourceLabels[k], num(m.auto) + ' automatic · ' + num(m.review) + ' review · ' + num(m.error) + ' explicit errors · ' + num(m.absent) + ' no receipts');
     }
